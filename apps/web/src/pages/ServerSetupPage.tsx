@@ -49,11 +49,8 @@ export function ServerSetupPage({
           <img src="/icon.svg" alt="" className="auth-logo" />
           <div>
             <h1 id="setup-title" className="auth-title">
-              连接你的服务器
+              连接服务器
             </h1>
-            <p className="auth-subtitle">
-              输入部署好的拾笺服务地址，自动测试连通性
-            </p>
           </div>
         </div>
 
@@ -69,8 +66,8 @@ export function ServerSetupPage({
               className="text-input"
               placeholder={
                 isNativeApp()
-                  ? '例如 http://123.45.67.89:3080'
-                  : '留空表示使用当前网页同源地址'
+                  ? 'http://IP:端口'
+                  : '留空使用当前网页同源地址'
               }
               value={url}
               onChange={(e) => setUrl(e.target.value)}

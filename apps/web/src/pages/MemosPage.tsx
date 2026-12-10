@@ -194,17 +194,11 @@ export function MemosPage({
               <>
                 <Search size={28} />
                 <p className="empty-state-title">没有找到匹配的记录</p>
-                <p className="empty-state-desc">
-                  换个关键词试试，或清空搜索查看全部
-                </p>
               </>
             ) : (
               <>
                 <Sparkles size={28} />
                 <p className="empty-state-title">还没有任何随手记</p>
-                <p className="empty-state-desc">
-                  遇到新东西、新点子或想存的链接与截图，随手丢进来就行
-                </p>
               </>
             )}
           </div>
@@ -358,7 +352,7 @@ export function MemosPage({
           <MemoComposer
             disabled={isOffline}
             autoFocus={mobileComposerOpen}
-            placeholder="记下新想法、链接，或点击下方添加图片..."
+            placeholder="记点什么..."
             onUploadImage={onUploadImage}
             onSubmit={async (content, imgs) => {
               await onCreateMemo(content, imgs);

@@ -74,8 +74,8 @@ export function ServerSetupModal({
               className="text-input"
               placeholder={
                 isNativeApp()
-                  ? '例如 http://8.148.69.233:3080'
-                  : '留空表示使用当前网页同源地址'
+                  ? 'http://IP:端口'
+                  : '留空使用当前网页同源地址'
               }
               value={url}
               onChange={(e) => setUrl(e.target.value)}

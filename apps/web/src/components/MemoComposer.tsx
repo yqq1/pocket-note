@@ -21,7 +21,7 @@ interface MemoComposerProps {
 export function MemoComposer({
   disabled,
   autoFocus = false,
-  placeholder = '记下新想法、链接，或直接 Ctrl+V 粘贴截图...',
+  placeholder = '记点什么...',
   onUploadImage,
   onSubmit,
   onSuccess,
@@ -131,11 +131,7 @@ export function MemoComposer({
       <textarea
         ref={textareaRef}
         className="composer-textarea"
-        placeholder={
-          disabled
-            ? '当前处于离线只读模式，恢复网络后即可记录'
-            : placeholder
-        }
+        placeholder={disabled ? '离线只读' : placeholder}
         value={content}
         disabled={disabled}
         onChange={(e) => setContent(e.target.value)}

@@ -42,9 +42,6 @@ export function LockScreenPage({
             <h1 id="lock-title" className="auth-title">
               拾笺
             </h1>
-            <p className="auth-subtitle">
-              输入专属密码解锁，本设备 30 天内免重复登录
-            </p>
           </div>
         </div>
 

@@ -151,7 +151,7 @@ export function ConvertModal({
                 id="new-cl-title"
                 type="text"
                 className="text-input"
-                placeholder="例如：寒假回家"
+                placeholder="输入清单名称"
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
                 autoFocus
@@ -181,7 +181,7 @@ export function ConvertModal({
               id="conv-item-note"
               type="text"
               className="text-input"
-              placeholder="补充说明，可留空"
+              placeholder="备注（可选）"
               value={itemNote}
               onChange={(e) => setItemNote(e.target.value)}
             />

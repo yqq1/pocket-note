@@ -183,7 +183,7 @@ export function ChecklistsPage({
           <input
             type="text"
             className="new-checklist-input"
-            placeholder={isOffline ? '离线只读' : '新建清单，如：寒假回家'}
+            placeholder={isOffline ? '离线只读' : '新建清单'}
             value={newListTitle}
             disabled={isOffline}
             onChange={(e) => setNewListTitle(e.target.value)}
@@ -209,9 +209,6 @@ export function ChecklistsPage({
           <div className="empty-state">
             <ListChecks size={28} />
             <p className="empty-state-title">还没有清单</p>
-            <p className="empty-state-desc">
-              比如先建一张“寒假回家”，提前记下要带的东西，当天逐个勾选确认
-            </p>
           </div>
         ) : (
           <div className="checklist-summary-list">
@@ -259,9 +256,6 @@ export function ChecklistsPage({
           <div className="empty-state" style={{ margin: 'auto' }}>
             <ListChecks size={32} />
             <p className="empty-state-title">选择或新建一份清单</p>
-            <p className="empty-state-desc">
-              支持逐项勾选、条目备注、一键重置复用和整份复制
-            </p>
           </div>
         ) : (
           <>
@@ -398,9 +392,6 @@ export function ChecklistsPage({
                 {activeChecklist.items.length === 0 ? (
                   <div className="empty-state">
                     <p className="empty-state-title">清单还是空的</p>
-                    <p className="empty-state-desc">
-                      在下方输入框添加第一项要确认的物品或事项
-                    </p>
                   </div>
                 ) : (
                   <div className="checklist-items-list">
@@ -470,7 +461,7 @@ export function ChecklistsPage({
                               <input
                                 type="text"
                                 className="add-note-input"
-                                placeholder="简短备注（可选）"
+                                placeholder="备注（可选）"
                                 value={editItemNote}
                                 onChange={(e) => setEditItemNote(e.target.value)}
                                 onKeyDown={(e) => {
@@ -599,7 +590,7 @@ export function ChecklistsPage({
                       <input
                         type="text"
                         className="add-note-input"
-                        placeholder="备注（如：手机和电脑两个充电器都要带）"
+                        placeholder="备注（可选）"
                         value={newItemNote}
                         disabled={isOffline}
                         onChange={(e) => setNewItemNote(e.target.value)}
