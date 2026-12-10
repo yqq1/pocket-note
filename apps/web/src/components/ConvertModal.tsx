@@ -167,7 +167,7 @@ export function ConvertModal({
               id="conv-item-title"
               className="text-input"
               rows={3}
-              style={{ resize: 'vertical', lineHeight: 1.5 }}
+              style={{ resize: 'none', lineHeight: 1.5 }}
               value={itemTitle}
               onChange={(e) => setItemTitle(e.target.value)}
             />

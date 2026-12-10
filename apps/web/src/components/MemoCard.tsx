@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   ArchiveX,
   Check,
@@ -7,6 +7,7 @@ import {
   Pin,
   PinOff,
   RotateCcw,
+  Trash2,
 } from 'lucide-react';
 import type { Memo, MemoStatus } from '@pocket-note/shared';
 import { formatRelativeTime, parseTextWithUrls } from '../lib/format';
@@ -34,10 +35,23 @@ export function MemoCard({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(memo.content);
   const [saving, setSaving] = useState(false);
+  const [exiting, setExiting] = useState(false);
+  const deleteCommitRef = useRef(false);
 
   const isPinned = memo.status === 'pinned';
   const isAbandoned = memo.status === 'abandoned';
   const segments = parseTextWithUrls(memo.content);
+
+  const triggerSoftDelete = () => {
+    if (disabled || exiting || deleteCommitRef.current) return;
+    setExiting(true);
+    window.setTimeout(() => {
+      if (!deleteCommitRef.current) {
+        deleteCommitRef.current = true;
+        void onDelete(memo);
+      }
+    }, 155);
+  };
 
   const handleSaveEdit = async () => {
     if (saving) return;
@@ -53,7 +67,19 @@ export function MemoCard({
 
   return (
     <article
-      className={`memo-row ${isPinned ? 'pinned' : ''} ${isAbandoned ? 'abandoned' : ''}`}
+      data-flip-id={memo.id}
+      className={`memo-row ${isPinned ? 'pinned' : ''} ${isAbandoned ? 'abandoned' : ''} ${exiting ? 'exiting' : ''}`}
+      onTransitionEnd={(e) => {
+        if (
+          exiting &&
+          e.target === e.currentTarget &&
+          e.propertyName === 'opacity' &&
+          !deleteCommitRef.current
+        ) {
+          deleteCommitRef.current = true;
+          void onDelete(memo);
+        }
+      }}
     >
       {editing ? (
         <div className="memo-edit-box">
@@ -199,12 +225,16 @@ export function MemoCard({
               <button
                 type="button"
                 className="icon-btn danger"
-                disabled={disabled}
-                title="已完成并删除（5秒内可撤销）"
-                aria-label="已完成并删除"
-                onClick={() => void onDelete(memo)}
+                disabled={disabled || exiting}
+                title={
+                  isAbandoned
+                    ? '彻底删除（5秒内可撤销）'
+                    : '已完成并删除（5秒内可撤销）'
+                }
+                aria-label={isAbandoned ? '删除记录' : '已完成并删除'}
+                onClick={triggerSoftDelete}
               >
-                <Check size={16} />
+                {isAbandoned ? <Trash2 size={15} /> : <Check size={16} />}
               </button>
             </div>
           </div>

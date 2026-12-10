@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   ChevronDown,
   PenLine,
@@ -13,6 +13,7 @@ import type { Memo, MemoStatus, UploadedImageResponse } from '@pocket-note/share
 import { AnimatedOverlay } from '../components/AnimatedOverlay';
 import { MemoCard } from '../components/MemoCard';
 import { MemoComposer } from '../components/MemoComposer';
+import { useFlipList } from '../hooks/useFlipList';
 
 interface MemosPageProps {
   grouped: {
@@ -61,15 +62,24 @@ export function MemosPage({
 }: MemosPageProps) {
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [abandonedExpanded, setAbandonedExpanded] = useState(true);
+  const feedRef = useRef<HTMLDivElement>(null);
 
   const hasQuery = searchQuery.trim().length > 0;
   const totalVisible =
     grouped.pinned.length + grouped.normal.length + grouped.abandoned.length;
   const showAbandonedList = hasQuery || abandonedExpanded;
 
+  const flipKey = [
+    ...grouped.pinned.map((m) => `p:${m.id}`),
+    ...grouped.normal.map((m) => `n:${m.id}`),
+    ...(showAbandonedList ? grouped.abandoned.map((m) => `a:${m.id}`) : []),
+  ].join('|');
+
+  useFlipList(feedRef, flipKey);
+
   return (
     <div className="memos-scroll">
-      <div className="memos-container">
+      <div className="memos-container" ref={feedRef}>
         <header className="page-topbar">
           <h1 className="page-heading">
             随手记
@@ -166,8 +176,10 @@ export function MemosPage({
 
         {/* Feed */}
         {loading && allCount === 0 ? (
-          <div className="empty-state">
-            <p className="empty-state-desc">正在同步记录...</p>
+          <div className="skeleton-list" aria-label="正在加载记录">
+            <div className="skeleton-block" />
+            <div className="skeleton-block" style={{ height: 92 }} />
+            <div className="skeleton-block" style={{ height: 58 }} />
           </div>
         ) : totalVisible === 0 ? (
           <div className="empty-state">

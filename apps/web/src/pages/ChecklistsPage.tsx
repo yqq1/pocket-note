@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   ArrowLeft,
+  CheckCircle2,
   Copy,
   ListChecks,
   Pencil,
@@ -147,12 +148,16 @@ export function ChecklistsPage({
           (activeChecklist.checkedCount / activeChecklist.totalCount) * 100,
         )
       : 0;
+  const isAllDone =
+    Boolean(activeChecklist) &&
+    activeChecklist!.totalCount > 0 &&
+    activeChecklist!.checkedCount === activeChecklist!.totalCount;
 
   return (
     <div className="checklists-layout">
       {/* Left pane (or full screen on mobile when list view is active) */}
       <aside
-        className={`checklists-pane ${mobileDetailOpen && activeChecklist ? 'mobile-hidden' : ''}`}
+        className={`checklists-pane ${mobileDetailOpen && activeChecklist ? 'mobile-hidden' : 'mobile-stack-pop'}`}
       >
         <div className="checklists-pane-header">
           <h1 className="page-heading">
@@ -193,8 +198,9 @@ export function ChecklistsPage({
         </form>
 
         {loading && checklists.length === 0 ? (
-          <div className="empty-state">
-            <p className="empty-state-desc">正在同步清单...</p>
+          <div className="skeleton-list" aria-label="正在加载清单">
+            <div className="skeleton-block" style={{ height: 58 }} />
+            <div className="skeleton-block" style={{ height: 58 }} />
           </div>
         ) : checklists.length === 0 ? (
           <div className="empty-state">
@@ -221,7 +227,9 @@ export function ChecklistsPage({
                 >
                   <div className="checklist-summary-top">
                     <span className="checklist-summary-title">{cl.title}</span>
-                    <span className="checklist-summary-count tabular">
+                    <span
+                      className={`checklist-summary-count tabular ${cl.totalCount > 0 && cl.checkedCount === cl.totalCount ? 'done' : ''}`}
+                    >
                       {cl.checkedCount}/{cl.totalCount}
                     </span>
                   </div>
@@ -240,7 +248,8 @@ export function ChecklistsPage({
 
       {/* Right detail pane (or full screen on mobile when detail is open) */}
       <section
-        className={`checklist-detail-pane ${!mobileDetailOpen ? 'mobile-hidden' : ''}`}
+        key={mobileDetailOpen ? `detail-${activeChecklist?.id ?? 'none'}` : 'detail-pane'}
+        className={`checklist-detail-pane ${!mobileDetailOpen ? 'mobile-hidden' : 'mobile-stack-push'}`}
         aria-label="清单详情"
       >
         {!activeChecklist ? (
@@ -302,7 +311,7 @@ export function ChecklistsPage({
                   <div className="detail-actions">
                     <button
                       type="button"
-                      className="btn-ghost"
+                      className={`btn-ghost ${isAllDone ? 'reset-highlight' : ''}`}
                       disabled={isOffline || activeChecklist.checkedCount === 0}
                       title="一键取消全部勾选（方便下次复用）"
                       onClick={() => void onResetChecklist(activeChecklist.id)}
@@ -357,14 +366,26 @@ export function ChecklistsPage({
                 </div>
 
                 <div className="detail-progress-meta tabular" style={{ marginTop: 12 }}>
-                  <span>
-                    已确认 {activeChecklist.checkedCount} /{' '}
-                    {activeChecklist.totalCount} 项
+                  {isAllDone ? (
+                    <span className="completion-badge">
+                      <CheckCircle2 size={15} />
+                      全部已确认（{activeChecklist.totalCount}/{activeChecklist.totalCount}）
+                    </span>
+                  ) : (
+                    <span>
+                      已确认 {activeChecklist.checkedCount} /{' '}
+                      {activeChecklist.totalCount} 项
+                    </span>
+                  )}
+                  <span style={isAllDone ? { color: 'var(--accent-text)', fontWeight: 600 } : undefined}>
+                    {progressPct}%
                   </span>
-                  <span>{progressPct}%</span>
                 </div>
 
-                <div className="progress-track large" style={{ marginTop: 6 }}>
+                <div
+                  className={`progress-track large ${isAllDone ? 'completed' : ''}`}
+                  style={{ marginTop: 6 }}
+                >
                   <div
                     className="progress-fill"
                     style={{ transform: `scaleX(${progressPct / 100})` }}
@@ -535,56 +556,55 @@ export function ChecklistsPage({
                     })}
                   </div>
                 )}
-              </div>
-            </div>
+                {/* Bottom quick-add item dock (inline-sticky on desktop, docked above nav on mobile) */}
+                <div className="add-item-dock">
+                  <form className="add-item-form" onSubmit={handleAddItem}>
+                    <div className="add-item-row">
+                      <input
+                        type="text"
+                        className="add-item-input"
+                        placeholder={
+                          isOffline ? '离线只读模式' : '添加新条目...'
+                        }
+                        value={newItemTitle}
+                        disabled={isOffline}
+                        onChange={(e) => setNewItemTitle(e.target.value)}
+                        aria-label="新清单条目"
+                      />
+                      <button
+                        type="button"
+                        className={`note-toggle-btn ${showNoteField ? 'active' : ''}`}
+                        disabled={isOffline}
+                        title="添加简短备注"
+                        aria-label="添加简短备注"
+                        aria-pressed={showNoteField}
+                        onClick={() => setShowNoteField((v) => !v)}
+                      >
+                        <StickyNote size={15} />
+                        <span>备注</span>
+                      </button>
+                      <button
+                        type="submit"
+                        className="btn-primary"
+                        disabled={isOffline || addingItem || !newItemTitle.trim()}
+                      >
+                        添加
+                      </button>
+                    </div>
 
-            {/* Bottom quick-add item dock */}
-            <div className="add-item-dock">
-              <form className="add-item-form" onSubmit={handleAddItem}>
-                <div className="add-item-row">
-                  <input
-                    type="text"
-                    className="add-item-input"
-                    placeholder={
-                      isOffline ? '离线只读模式' : '添加新条目...'
-                    }
-                    value={newItemTitle}
-                    disabled={isOffline}
-                    onChange={(e) => setNewItemTitle(e.target.value)}
-                    aria-label="新清单条目"
-                  />
-                  <button
-                    type="button"
-                    className={`note-toggle-btn ${showNoteField ? 'active' : ''}`}
-                    disabled={isOffline}
-                    title="添加简短备注"
-                    aria-label="添加简短备注"
-                    aria-pressed={showNoteField}
-                    onClick={() => setShowNoteField((v) => !v)}
-                  >
-                    <StickyNote size={15} />
-                    <span>备注</span>
-                  </button>
-                  <button
-                    type="submit"
-                    className="btn-primary"
-                    disabled={isOffline || addingItem || !newItemTitle.trim()}
-                  >
-                    添加
-                  </button>
+                    {showNoteField && (
+                      <input
+                        type="text"
+                        className="add-note-input"
+                        placeholder="备注（如：手机和电脑两个充电器都要带）"
+                        value={newItemNote}
+                        disabled={isOffline}
+                        onChange={(e) => setNewItemNote(e.target.value)}
+                      />
+                    )}
+                  </form>
                 </div>
-
-                {showNoteField && (
-                  <input
-                    type="text"
-                    className="add-note-input"
-                    placeholder="备注（如：手机和电脑两个充电器都要带）"
-                    value={newItemNote}
-                    disabled={isOffline}
-                    onChange={(e) => setNewItemNote(e.target.value)}
-                  />
-                )}
-              </form>
+              </div>
             </div>
           </>
         )}

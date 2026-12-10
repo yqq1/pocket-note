@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowRight, Loader2, Server } from 'lucide-react';
 import { isNativeApp } from '../lib/platform';
 
@@ -16,6 +16,18 @@ export function ServerSetupPage({
   const [url, setUrl] = useState(initialUrl);
   const [testing, setTesting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!onCancel) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onCancel();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onCancel]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -96,7 +108,7 @@ export function ServerSetupPage({
           <div className="auth-footer-link">
             <span />
             <button type="button" className="link-btn" onClick={onCancel}>
-              返回登录
+              返回
             </button>
           </div>
         )}

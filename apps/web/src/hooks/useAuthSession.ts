@@ -144,6 +144,13 @@ export function useAuthSession() {
     setStage('server-setup');
   }, []);
 
+  const canCancelServerSetup = Boolean(token || !isNativeApp() || serverUrl);
+
+  const cancelServerSetup = useCallback(() => {
+    setAuthError(null);
+    setStage(tokenRef.current ? 'ready' : 'locked');
+  }, []);
+
   const login = useCallback(
     async (password: string) => {
       setAuthError(null);
@@ -202,6 +209,8 @@ export function useAuthSession() {
     retryAfterSec,
     testAndSaveServerUrl,
     openServerSetup,
+    canCancelServerSetup,
+    cancelServerSetup,
     login,
     logout,
     markOnline,

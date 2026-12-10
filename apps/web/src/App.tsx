@@ -14,6 +14,7 @@ import {
 import type { Memo } from '@pocket-note/shared';
 import { ConvertModal } from './components/ConvertModal';
 import { ImageLightbox } from './components/ImageLightbox';
+import { ServerSetupModal } from './components/ServerSetupModal';
 import { SettingsModal } from './components/SettingsModal';
 import { UndoToast } from './components/UndoToast';
 import { useAuthSession } from './hooks/useAuthSession';
@@ -42,6 +43,7 @@ export function App() {
   const [convertTarget, setConvertTarget] = useState<Memo | null>(null);
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [serverModalOpen, setServerModalOpen] = useState(false);
   const [sseConnected, setSseConnected] = useState(false);
 
   const isReady = auth.stage === 'ready';
@@ -119,6 +121,8 @@ export function App() {
         setPreviewImageUrl(null);
       } else if (convertTarget) {
         setConvertTarget(null);
+      } else if (serverModalOpen) {
+        setServerModalOpen(false);
       } else if (settingsOpen) {
         setSettingsOpen(false);
       } else if (mobileComposerOpen) {
@@ -140,6 +144,7 @@ export function App() {
   }, [
     previewImageUrl,
     convertTarget,
+    serverModalOpen,
     settingsOpen,
     mobileComposerOpen,
     activeTab,
@@ -159,6 +164,7 @@ export function App() {
       <ServerSetupPage
         initialUrl={auth.serverUrl}
         onSave={auth.testAndSaveServerUrl}
+        onCancel={auth.canCancelServerSetup ? auth.cancelServerSetup : undefined}
       />
     );
   }
@@ -241,7 +247,7 @@ export function App() {
           <button
             type="button"
             className="nav-item"
-            onClick={auth.openServerSetup}
+            onClick={() => setServerModalOpen(true)}
           >
             <Server size={16} />
             <span>服务器设置</span>
@@ -283,49 +289,51 @@ export function App() {
           </div>
         )}
 
-        {activeTab === 'memos' ? (
-          <MemosPage
-            grouped={memosState.grouped}
-            allCount={memosState.allCount}
-            loading={memosState.loading}
-            isOffline={auth.isOffline}
-            searchQuery={memosState.searchQuery}
-            onSearchChange={memosState.setSearchQuery}
-            mobileComposerOpen={mobileComposerOpen}
-            onSetMobileComposerOpen={setMobileComposerOpen}
-            onUploadImage={memosState.uploadImage}
-            onCreateMemo={memosState.createMemo}
-            onUpdateMemo={memosState.updateMemo}
-            onDeleteMemo={memosState.deleteMemo}
-            onConvertMemo={setConvertTarget}
-            onPreviewImage={setPreviewImageUrl}
-            onOpenSettings={() => setSettingsOpen(true)}
-          />
-        ) : (
-          <ChecklistsPage
-            checklists={checklistsState.checklists}
-            loading={checklistsState.loading}
-            isOffline={auth.isOffline}
-            selectedId={selectedChecklistId}
-            mobileDetailOpen={mobileDetailOpen}
-            onSelectChecklist={(id, openMobile) => {
-              setSelectedChecklistId(id);
-              if (openMobile !== undefined) {
-                setMobileDetailOpen(openMobile);
-              }
-            }}
-            onCreateChecklist={checklistsState.createChecklist}
-            onRenameChecklist={checklistsState.renameChecklist}
-            onDeleteChecklist={checklistsState.deleteChecklist}
-            onResetChecklist={checklistsState.resetChecklist}
-            onDuplicateChecklist={checklistsState.duplicateChecklist}
-            onAddItem={checklistsState.addItem}
-            onToggleItem={checklistsState.toggleItem}
-            onUpdateItem={checklistsState.updateItem}
-            onDeleteItem={checklistsState.deleteItem}
-            onOpenSettings={() => setSettingsOpen(true)}
-          />
-        )}
+        <div key={activeTab} className="view-stage">
+          {activeTab === 'memos' ? (
+            <MemosPage
+              grouped={memosState.grouped}
+              allCount={memosState.allCount}
+              loading={memosState.loading}
+              isOffline={auth.isOffline}
+              searchQuery={memosState.searchQuery}
+              onSearchChange={memosState.setSearchQuery}
+              mobileComposerOpen={mobileComposerOpen}
+              onSetMobileComposerOpen={setMobileComposerOpen}
+              onUploadImage={memosState.uploadImage}
+              onCreateMemo={memosState.createMemo}
+              onUpdateMemo={memosState.updateMemo}
+              onDeleteMemo={memosState.deleteMemo}
+              onConvertMemo={setConvertTarget}
+              onPreviewImage={setPreviewImageUrl}
+              onOpenSettings={() => setSettingsOpen(true)}
+            />
+          ) : (
+            <ChecklistsPage
+              checklists={checklistsState.checklists}
+              loading={checklistsState.loading}
+              isOffline={auth.isOffline}
+              selectedId={selectedChecklistId}
+              mobileDetailOpen={mobileDetailOpen}
+              onSelectChecklist={(id, openMobile) => {
+                setSelectedChecklistId(id);
+                if (openMobile !== undefined) {
+                  setMobileDetailOpen(openMobile);
+                }
+              }}
+              onCreateChecklist={checklistsState.createChecklist}
+              onRenameChecklist={checklistsState.renameChecklist}
+              onDeleteChecklist={checklistsState.deleteChecklist}
+              onResetChecklist={checklistsState.resetChecklist}
+              onDuplicateChecklist={checklistsState.duplicateChecklist}
+              onAddItem={checklistsState.addItem}
+              onToggleItem={checklistsState.toggleItem}
+              onUpdateItem={checklistsState.updateItem}
+              onDeleteItem={checklistsState.deleteItem}
+              onOpenSettings={() => setSettingsOpen(true)}
+            />
+          )}
+        </div>
       </main>
 
       {/* Mobile Bottom Tab Bar */}
@@ -371,9 +379,16 @@ export function App() {
         sseConnected={sseConnected}
         cacheUpdatedAt={auth.cacheUpdatedAt}
         onChangeTheme={setTheme}
-        onChangeServer={auth.openServerSetup}
+        onChangeServer={() => setServerModalOpen(true)}
         onLogout={() => void auth.logout()}
         onClose={() => setSettingsOpen(false)}
+      />
+
+      <ServerSetupModal
+        open={serverModalOpen}
+        initialUrl={auth.serverUrl}
+        onSave={auth.testAndSaveServerUrl}
+        onClose={() => setServerModalOpen(false)}
       />
 
       <ImageLightbox
