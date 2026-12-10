@@ -48,7 +48,6 @@ export function ServerSetupModal({
       ariaLabelledBy="server-modal-title"
     >
       <div className="modal-panel">
-        <div className="sheet-handle" aria-hidden="true" />
         <div className="modal-header">
           <h2 id="server-modal-title" className="modal-title">
             服务器设置

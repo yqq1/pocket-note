@@ -82,7 +82,6 @@ export function ConvertModal({
       ariaLabelledBy="convert-title"
     >
       <div className="modal-panel">
-        <div className="sheet-handle" aria-hidden="true" />
         <div className="modal-header">
           <h2 id="convert-title" className="modal-title">
             转入清单

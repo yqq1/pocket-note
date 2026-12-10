@@ -2,7 +2,6 @@ import { useEffect, useState, type FormEvent } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
-  ChevronDown,
   Copy,
   ListChecks,
   Pencil,
@@ -76,7 +75,6 @@ export function ChecklistsPage({
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [editItemTitle, setEditItemTitle] = useState('');
   const [editItemNote, setEditItemNote] = useState('');
-  const [completedExpanded, setCompletedExpanded] = useState(true);
 
   const activeChecklist =
     checklists.find((c) => c.id === selectedId) ?? checklists[0] ?? null;
@@ -395,222 +393,163 @@ export function ChecklistsPage({
                   <div className="empty-state">
                     <p className="empty-state-title">清单还是空的</p>
                   </div>
-                ) : (() => {
-                  const uncheckedItems = activeChecklist.items.filter(
-                    (i) => !i.checked,
-                  );
-                  const checkedItems = activeChecklist.items.filter(
-                    (i) => i.checked,
-                  );
-
-                  const renderItemRow = (item: ChecklistItem) => {
-                    const isEditing = editingItemId === item.id;
-                    return (
-                      <div
-                        key={item.id}
-                        className={`check-item-row ${item.checked ? 'checked' : ''} ${item.note ? 'has-note' : ''}`}
-                      >
-                        <button
-                          type="button"
-                          className="check-toggle-btn"
-                          disabled={isOffline}
-                          role="checkbox"
-                          aria-checked={item.checked}
-                          aria-label={`标记「${item.title}」为${item.checked ? '未完成' : '已完成'}`}
-                          onClick={() =>
-                            void onToggleItem(
-                              activeChecklist.id,
-                              item.id,
-                              !item.checked,
-                            )
-                          }
-                        >
-                          <span
-                            className={`check-box ${item.checked ? 'checked' : ''}`}
-                          >
-                            {item.checked && (
-                              <svg
-                                width="14"
-                                height="14"
-                                viewBox="0 0 16 16"
-                                fill="none"
-                                aria-hidden="true"
-                              >
-                                <path
-                                  className="check-mark-path"
-                                  d="M3.2 8.4L6.6 11.8L12.8 4.8"
-                                  stroke="currentColor"
-                                  strokeWidth="2.4"
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                />
-                              </svg>
-                            )}
-                          </span>
-                        </button>
-
-                        {isEditing ? (
-                          <div
-                            className="check-item-body"
-                            style={{
-                              display: 'flex',
-                              flexDirection: 'column',
-                              gap: 6,
-                            }}
-                          >
-                            <input
-                              type="text"
-                              className="text-input"
-                              style={{ minHeight: 36, padding: '6px 10px' }}
-                              value={editItemTitle}
-                              onChange={(e) => setEditItemTitle(e.target.value)}
-                              autoFocus
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') {
-                                  void saveEditItem(
-                                    activeChecklist.id,
-                                    item.id,
-                                  );
-                                } else if (e.key === 'Escape') {
-                                  setEditingItemId(null);
-                                }
-                              }}
-                            />
-                            <input
-                              type="text"
-                              className="add-note-input"
-                              placeholder="备注（可选）"
-                              value={editItemNote}
-                              onChange={(e) => setEditItemNote(e.target.value)}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') {
-                                  void saveEditItem(
-                                    activeChecklist.id,
-                                    item.id,
-                                  );
-                                }
-                              }}
-                            />
-                            <div className="memo-edit-actions">
-                              <button
-                                type="button"
-                                className="btn-secondary"
-                                onClick={() => setEditingItemId(null)}
-                              >
-                                取消
-                              </button>
-                              <button
-                                type="button"
-                                className="btn-primary"
-                                style={{ minHeight: 36 }}
-                                disabled={!editItemTitle.trim()}
-                                onClick={() =>
-                                  void saveEditItem(activeChecklist.id, item.id)
-                                }
-                              >
-                                保存
-                              </button>
-                            </div>
-                          </div>
-                        ) : (
-                          <>
-                            <div
-                              className="check-item-body"
-                              onClick={() => {
-                                if (!isOffline) {
-                                  void onToggleItem(
-                                    activeChecklist.id,
-                                    item.id,
-                                    !item.checked,
-                                  );
-                                }
-                              }}
-                              style={{
-                                cursor: isOffline ? 'default' : 'pointer',
-                              }}
-                            >
-                              <div className="check-item-title">
-                                {item.title}
-                              </div>
-                              {item.note && (
-                                <div className="check-item-note">
-                                  {item.note}
-                                </div>
-                              )}
-                            </div>
-
-                            <div className="check-item-actions">
-                              <button
-                                type="button"
-                                className="icon-btn"
-                                disabled={isOffline}
-                                title="编辑条目或备注"
-                                aria-label="编辑条目"
-                                onClick={() => startEditItem(item)}
-                              >
-                                <Pencil size={14} />
-                              </button>
-                              <button
-                                type="button"
-                                className="icon-btn danger"
-                                disabled={isOffline}
-                                title="删除条目"
-                                aria-label="删除条目"
-                                onClick={() =>
-                                  void onDeleteItem(activeChecklist.id, item.id)
-                                }
-                              >
-                                <Trash2 size={14} />
-                              </button>
-                            </div>
-                          </>
-                        )}
-                      </div>
-                    );
-                  };
-
-                  return (
-                    <>
-                      {uncheckedItems.length > 0 && (
-                        <div className="checklist-items-list">
-                          {uncheckedItems.map(renderItemRow)}
-                        </div>
-                      )}
-
-                      {checkedItems.length > 0 && (
-                        <section
-                          className={`completed-group ${uncheckedItems.length === 0 ? 'solo' : ''}`}
-                          aria-label="已完成项目"
+                ) : (
+                  <div className="checklist-items-list">
+                    {activeChecklist.items.map((item) => {
+                      const isEditing = editingItemId === item.id;
+                      return (
+                        <div
+                          key={item.id}
+                          className={`check-item-row ${item.checked ? 'checked' : ''} ${item.note ? 'has-note' : ''}`}
                         >
                           <button
                             type="button"
-                            className="completed-group-toggle"
-                            aria-expanded={completedExpanded}
-                            onClick={() => setCompletedExpanded((v) => !v)}
+                            className="check-toggle-btn"
+                            disabled={isOffline}
+                            role="checkbox"
+                            aria-checked={item.checked}
+                            aria-label={`标记「${item.title}」为${item.checked ? '未完成' : '已完成'}`}
+                            onClick={() =>
+                              void onToggleItem(
+                                activeChecklist.id,
+                                item.id,
+                                !item.checked,
+                              )
+                            }
                           >
-                            <ChevronDown
-                              size={15}
-                              className={`completed-chevron ${completedExpanded ? 'expanded' : ''}`}
-                            />
-                            <span className="tabular">
-                              已完成（{checkedItems.length}）
+                            <span
+                              className={`check-box ${item.checked ? 'checked' : ''}`}
+                            >
+                              {item.checked && (
+                                <svg
+                                  width="14"
+                                  height="14"
+                                  viewBox="0 0 16 16"
+                                  fill="none"
+                                  aria-hidden="true"
+                                >
+                                  <path
+                                    className="check-mark-path"
+                                    d="M3.2 8.4L6.6 11.8L12.8 4.8"
+                                    stroke="currentColor"
+                                    strokeWidth="2.4"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                  />
+                                </svg>
+                              )}
                             </span>
                           </button>
 
-                          <div
-                            className={`abandoned-collapse ${completedExpanded ? 'expanded' : ''}`}
-                          >
-                            <div className="abandoned-collapse-inner">
-                              <div className="checklist-items-list completed-list">
-                                {checkedItems.map(renderItemRow)}
+                          {isEditing ? (
+                            <div className="check-item-body" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                              <input
+                                type="text"
+                                className="text-input"
+                                style={{ minHeight: 36, padding: '6px 10px' }}
+                                value={editItemTitle}
+                                onChange={(e) => setEditItemTitle(e.target.value)}
+                                autoFocus
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    void saveEditItem(activeChecklist.id, item.id);
+                                  } else if (e.key === 'Escape') {
+                                    setEditingItemId(null);
+                                  }
+                                }}
+                              />
+                              <input
+                                type="text"
+                                className="add-note-input"
+                                placeholder="备注（可选）"
+                                value={editItemNote}
+                                onChange={(e) => setEditItemNote(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    void saveEditItem(activeChecklist.id, item.id);
+                                  }
+                                }}
+                              />
+                              <div className="memo-edit-actions">
+                                <button
+                                  type="button"
+                                  className="btn-secondary"
+                                  onClick={() => setEditingItemId(null)}
+                                >
+                                  取消
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn-primary"
+                                  style={{ minHeight: 36 }}
+                                  disabled={!editItemTitle.trim()}
+                                  onClick={() =>
+                                    void saveEditItem(activeChecklist.id, item.id)
+                                  }
+                                >
+                                  保存
+                                </button>
                               </div>
                             </div>
-                          </div>
-                        </section>
-                      )}
-                    </>
-                  );
-                })()}
+                          ) : (
+                            <>
+                              <div
+                                className="check-item-body"
+                                onClick={() => {
+                                  if (!isOffline) {
+                                    void onToggleItem(
+                                      activeChecklist.id,
+                                      item.id,
+                                      !item.checked,
+                                    );
+                                  }
+                                }}
+                                style={{ cursor: isOffline ? 'default' : 'pointer' }}
+                              >
+                                <div className="check-item-title">
+                                  {item.title}
+                                </div>
+                                {item.note && (
+                                  <div className="check-item-note">
+                                    {item.note}
+                                  </div>
+                                )}
+                              </div>
+
+                              <div className="check-item-actions">
+                                <button
+                                  type="button"
+                                  className="icon-btn"
+                                  disabled={isOffline}
+                                  title="编辑条目或备注"
+                                  aria-label="编辑条目"
+                                  onClick={() => startEditItem(item)}
+                                >
+                                  <Pencil size={14} />
+                                </button>
+                                <button
+                                  type="button"
+                                  className="icon-btn danger"
+                                  disabled={isOffline}
+                                  title="删除条目"
+                                  aria-label="删除条目"
+                                  onClick={() =>
+                                    void onDeleteItem(
+                                      activeChecklist.id,
+                                      item.id,
+                                    )
+                                  }
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
                 {/* Bottom quick-add item dock (inline-sticky on desktop, docked above nav on mobile) */}
                 <div className="add-item-dock">
                   <form className="add-item-form" onSubmit={handleAddItem}>
