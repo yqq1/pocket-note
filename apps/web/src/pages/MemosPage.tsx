@@ -302,27 +302,20 @@ export function MemosPage({
         )}
       </div>
 
-      {/* Mobile thumb-reachable quick capture bar with solid fade backing */}
-      <div className="mobile-capture-dock-wrap">
-        <div className="mobile-capture-dock">
-          <button
-            type="button"
-            className="mobile-capture-trigger"
-            disabled={isOffline}
-            onClick={() => onSetMobileComposerOpen(true)}
-          >
-            {isOffline ? '离线只读模式' : '记下新想法、链接或截图...'}
-          </button>
-          <button
-            type="button"
-            className="mobile-capture-fab"
-            disabled={isOffline}
-            aria-label="写一条随手记"
-            onClick={() => onSetMobileComposerOpen(true)}
-          >
-            <Plus size={20} />
-          </button>
-        </div>
+      {/* Mobile centered frosted pill capture FAB */}
+      <div className="mobile-fab-wrap">
+        <button
+          type="button"
+          className="mobile-capture-pill"
+          disabled={isOffline}
+          aria-label="写一条随手记"
+          onClick={() => onSetMobileComposerOpen(true)}
+        >
+          <span className="mobile-capture-pill-icon" aria-hidden="true">
+            <Plus size={16} strokeWidth={2.4} />
+          </span>
+          <span>{isOffline ? '离线只读' : '记一条'}</span>
+        </button>
       </div>
 
       {/* Mobile composer bottom sheet */}
@@ -332,6 +325,7 @@ export function MemosPage({
         ariaLabel="新建随手记"
       >
         <div className="modal-panel">
+          <div className="sheet-handle" aria-hidden="true" />
           <div className="modal-header">
             <h2
               className="modal-title"

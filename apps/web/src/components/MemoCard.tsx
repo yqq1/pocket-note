@@ -42,6 +42,10 @@ export function MemoCard({
 
   const isPinned = memo.status === 'pinned';
   const isAbandoned = memo.status === 'abandoned';
+  const singleImage =
+    memo.content.trim().length > 0 && memo.images.length === 1
+      ? (memo.images[0] ?? null)
+      : null;
   const segments = parseTextWithUrls(memo.content);
 
   const triggerSoftDelete = () => {
@@ -123,39 +127,77 @@ export function MemoCard({
         </div>
       ) : (
         <>
-          {memo.content && (
-            <p className="memo-content">
-              {segments.map((seg, idx) =>
-                seg.type === 'url' ? (
-                  <a
-                    key={idx}
-                    href={seg.value}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {seg.value}
-                  </a>
-                ) : (
-                  <span key={idx}>{seg.value}</span>
-                ),
-              )}
-            </p>
-          )}
+          {singleImage ? (
+            <div className="memo-body-compact">
+              <div className="memo-body-text">
+                <p className="memo-content">
+                  {segments.map((seg, idx) =>
+                    seg.type === 'url' ? (
+                      <a
+                        key={idx}
+                        href={seg.value}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {seg.value}
+                      </a>
+                    ) : (
+                      <span key={idx}>{seg.value}</span>
+                    ),
+                  )}
+                </p>
+              </div>
 
-          {memo.images.length > 0 && (
-            <div className="memo-images">
-              {memo.images.map((img) => (
-                <button
-                  key={img.id}
-                  type="button"
-                  className="memo-img-btn"
-                  onClick={() => onPreviewImage(img.url)}
-                  aria-label="放大查看图片"
-                >
-                  <img src={img.url} alt="随手记附图" loading="lazy" />
-                </button>
-              ))}
+              <button
+                type="button"
+                className="memo-compact-thumb"
+                onClick={() => onPreviewImage(singleImage.url)}
+                aria-label="放大查看图片"
+              >
+                <img
+                  src={singleImage.url}
+                  alt="随手记附图"
+                  loading="lazy"
+                />
+              </button>
             </div>
+          ) : (
+            <>
+              {memo.content && (
+                <p className="memo-content">
+                  {segments.map((seg, idx) =>
+                    seg.type === 'url' ? (
+                      <a
+                        key={idx}
+                        href={seg.value}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {seg.value}
+                      </a>
+                    ) : (
+                      <span key={idx}>{seg.value}</span>
+                    ),
+                  )}
+                </p>
+              )}
+
+              {memo.images.length > 0 && (
+                <div className="memo-images">
+                  {memo.images.map((img) => (
+                    <button
+                      key={img.id}
+                      type="button"
+                      className="memo-img-btn"
+                      onClick={() => onPreviewImage(img.url)}
+                      aria-label="放大查看图片"
+                    >
+                      <img src={img.url} alt="随手记附图" loading="lazy" />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </>
           )}
 
           <div className="memo-meta">
