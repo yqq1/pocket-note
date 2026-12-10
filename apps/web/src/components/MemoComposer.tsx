@@ -100,14 +100,19 @@ export function MemoComposer({
 
   const handleSend = async () => {
     if (!canSend) return;
+    const prevContent = content;
+    const prevImages = images;
     setSubmitting(true);
     setLocalError(null);
+    // Clear composer synchronously in the same render as the optimistic memo insert to prevent post-response layout jump
+    setContent('');
+    setImages([]);
+    onSuccess?.();
     try {
-      await onSubmit(content.trim(), images);
-      setContent('');
-      setImages([]);
-      onSuccess?.();
+      await onSubmit(prevContent.trim(), prevImages);
     } catch (err) {
+      setContent(prevContent);
+      setImages(prevImages);
       setLocalError(err instanceof Error ? err.message : '记录失败，请重试');
     } finally {
       setSubmitting(false);

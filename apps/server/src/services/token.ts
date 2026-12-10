@@ -1,5 +1,9 @@
 import crypto from 'node:crypto';
-import { IMAGE_URL_TTL_MS, SSE_TICKET_TTL_MS } from '@pocket-note/shared';
+import {
+  APP_UPDATE_URL_TTL_MS,
+  IMAGE_URL_TTL_MS,
+  SSE_TICKET_TTL_MS,
+} from '@pocket-note/shared';
 
 export function hashToken(rawToken: string): string {
   return crypto.createHash('sha256').update(rawToken).digest('hex');
@@ -51,6 +55,45 @@ export function verifyImageSignature(
   if (!Number.isFinite(exp) || exp < now) return false;
 
   const expected = computeImageHmac(filename, exp, secret);
+  const a = Buffer.from(sigRaw);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+function computeAppBundleHmac(
+  version: string,
+  exp: number,
+  secret: string,
+): string {
+  return crypto
+    .createHmac('sha256', secret)
+    .update(`ota-bundle:${version}:${exp}`)
+    .digest('base64url');
+}
+
+export function signAppBundleUrl(
+  version: string,
+  secret: string,
+  now = Date.now(),
+): string {
+  const exp = now + APP_UPDATE_URL_TTL_MS;
+  const sig = computeAppBundleHmac(version, exp, secret);
+  return `/api/app-update/bundle.zip?v=${encodeURIComponent(version)}&exp=${exp}&sig=${sig}`;
+}
+
+export function verifyAppBundleSignature(
+  version: string | undefined,
+  expRaw: string | undefined,
+  sigRaw: string | undefined,
+  secret: string,
+  now = Date.now(),
+): boolean {
+  if (!version || !expRaw || !sigRaw) return false;
+  const exp = Number(expRaw);
+  if (!Number.isFinite(exp) || exp < now) return false;
+
+  const expected = computeAppBundleHmac(version, exp, secret);
   const a = Buffer.from(sigRaw);
   const b = Buffer.from(expected);
   if (a.length !== b.length) return false;

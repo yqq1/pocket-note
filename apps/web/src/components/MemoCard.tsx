@@ -14,6 +14,7 @@ import { formatRelativeTime, parseTextWithUrls } from '../lib/format';
 
 interface MemoCardProps {
   memo: Memo;
+  flipId: string;
   disabled: boolean;
   onUpdate: (
     id: string,
@@ -26,6 +27,7 @@ interface MemoCardProps {
 
 export function MemoCard({
   memo,
+  flipId,
   disabled,
   onUpdate,
   onDelete,
@@ -67,7 +69,7 @@ export function MemoCard({
 
   return (
     <article
-      data-flip-id={memo.id}
+      data-flip-id={flipId}
       className={`memo-row ${isPinned ? 'pinned' : ''} ${isAbandoned ? 'abandoned' : ''} ${exiting ? 'exiting' : ''}`}
       onTransitionEnd={(e) => {
         if (

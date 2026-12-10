@@ -1,6 +1,7 @@
 import {
   HEADER_DEVICE_ID,
   type ApiErrorResponse,
+  type AppUpdateLatestResponse,
   type AuthMeResponse,
   type AuthSessionResponse,
   type Checklist,
@@ -307,5 +308,22 @@ export class ApiClient {
     return this.request<SyncTicketResponse>('/api/sync/ticket', {
       method: 'POST',
     });
+  }
+
+  async getLatestAppUpdate(): Promise<AppUpdateLatestResponse> {
+    const res = await this.request<AppUpdateLatestResponse>(
+      '/api/app-update/latest',
+      { cache: 'no-store' },
+    );
+    if (!res.available || !res.bundle) {
+      return { available: false, bundle: null };
+    }
+    return {
+      available: true,
+      bundle: {
+        ...res.bundle,
+        downloadUrl: this.resolveUrl(res.bundle.downloadUrl),
+      },
+    };
   }
 }

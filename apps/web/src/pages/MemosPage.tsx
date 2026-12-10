@@ -24,6 +24,7 @@ interface MemosPageProps {
   allCount: number;
   loading: boolean;
   isOffline: boolean;
+  getStableKey: (id: string) => string;
   searchQuery: string;
   onSearchChange: (q: string) => void;
   mobileComposerOpen: boolean;
@@ -40,6 +41,7 @@ interface MemosPageProps {
   onDeleteMemo: (memo: Memo) => Promise<void>;
   onConvertMemo: (memo: Memo) => void;
   onPreviewImage: (url: string) => void;
+  hasAppUpdate?: boolean;
   onOpenSettings: () => void;
 }
 
@@ -48,6 +50,7 @@ export function MemosPage({
   allCount,
   loading,
   isOffline,
+  getStableKey,
   searchQuery,
   onSearchChange,
   mobileComposerOpen,
@@ -58,6 +61,7 @@ export function MemosPage({
   onDeleteMemo,
   onConvertMemo,
   onPreviewImage,
+  hasAppUpdate = false,
   onOpenSettings,
 }: MemosPageProps) {
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
@@ -70,9 +74,11 @@ export function MemosPage({
   const showAbandonedList = hasQuery || abandonedExpanded;
 
   const flipKey = [
-    ...grouped.pinned.map((m) => `p:${m.id}`),
-    ...grouped.normal.map((m) => `n:${m.id}`),
-    ...(showAbandonedList ? grouped.abandoned.map((m) => `a:${m.id}`) : []),
+    ...grouped.pinned.map((m) => `p:${getStableKey(m.id)}`),
+    ...grouped.normal.map((m) => `n:${getStableKey(m.id)}`),
+    ...(showAbandonedList
+      ? grouped.abandoned.map((m) => `a:${getStableKey(m.id)}`)
+      : []),
   ].join('|');
 
   useFlipList(feedRef, flipKey);
@@ -129,10 +135,11 @@ export function MemosPage({
             <button
               type="button"
               className="icon-btn mobile-only"
-              aria-label="设置"
+              aria-label={hasAppUpdate ? '设置（有可用界面更新）' : '设置'}
               onClick={onOpenSettings}
             >
               <Settings size={19} />
+              {hasAppUpdate && <span className="icon-btn-dot" aria-hidden="true" />}
             </button>
           </div>
         </header>
@@ -210,17 +217,21 @@ export function MemosPage({
                   <span>置顶</span>
                 </div>
                 <div className="memo-list">
-                  {grouped.pinned.map((memo) => (
-                    <MemoCard
-                      key={memo.id}
-                      memo={memo}
-                      disabled={isOffline}
-                      onUpdate={onUpdateMemo}
-                      onDelete={onDeleteMemo}
-                      onConvert={onConvertMemo}
-                      onPreviewImage={onPreviewImage}
-                    />
-                  ))}
+                  {grouped.pinned.map((memo) => {
+                    const skey = getStableKey(memo.id);
+                    return (
+                      <MemoCard
+                        key={skey}
+                        flipId={skey}
+                        memo={memo}
+                        disabled={isOffline}
+                        onUpdate={onUpdateMemo}
+                        onDelete={onDeleteMemo}
+                        onConvert={onConvertMemo}
+                        onPreviewImage={onPreviewImage}
+                      />
+                    );
+                  })}
                 </div>
               </section>
             )}
@@ -231,17 +242,21 @@ export function MemosPage({
                   <div className="section-label">最近</div>
                 )}
                 <div className="memo-list">
-                  {grouped.normal.map((memo) => (
-                    <MemoCard
-                      key={memo.id}
-                      memo={memo}
-                      disabled={isOffline}
-                      onUpdate={onUpdateMemo}
-                      onDelete={onDeleteMemo}
-                      onConvert={onConvertMemo}
-                      onPreviewImage={onPreviewImage}
-                    />
-                  ))}
+                  {grouped.normal.map((memo) => {
+                    const skey = getStableKey(memo.id);
+                    return (
+                      <MemoCard
+                        key={skey}
+                        flipId={skey}
+                        memo={memo}
+                        disabled={isOffline}
+                        onUpdate={onUpdateMemo}
+                        onDelete={onDeleteMemo}
+                        onConvert={onConvertMemo}
+                        onPreviewImage={onPreviewImage}
+                      />
+                    );
+                  })}
                 </div>
               </section>
             )}
@@ -269,17 +284,21 @@ export function MemosPage({
                 >
                   <div className="abandoned-collapse-inner">
                     <div className="memo-list">
-                      {grouped.abandoned.map((memo) => (
-                        <MemoCard
-                          key={memo.id}
-                          memo={memo}
-                          disabled={isOffline}
-                          onUpdate={onUpdateMemo}
-                          onDelete={onDeleteMemo}
-                          onConvert={onConvertMemo}
-                          onPreviewImage={onPreviewImage}
-                        />
-                      ))}
+                      {grouped.abandoned.map((memo) => {
+                        const skey = getStableKey(memo.id);
+                        return (
+                          <MemoCard
+                            key={skey}
+                            flipId={skey}
+                            memo={memo}
+                            disabled={isOffline}
+                            onUpdate={onUpdateMemo}
+                            onDelete={onDeleteMemo}
+                            onConvert={onConvertMemo}
+                            onPreviewImage={onPreviewImage}
+                          />
+                        );
+                      })}
                     </div>
                   </div>
                 </div>

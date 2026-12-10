@@ -6,6 +6,7 @@ import { cors } from 'hono/cors';
 import { HEADER_DEVICE_ID } from '@pocket-note/shared';
 import { createAuthMiddleware, type AppVariables } from './middleware/auth.js';
 import { LoginRateLimiter } from './middleware/rate-limit.js';
+import { createAppUpdateRoutes } from './routes/app-update.js';
 import { createAuthRoutes } from './routes/auth.js';
 import { createChecklistRoutes } from './routes/checklists.js';
 import { createMemoRoutes } from './routes/memos.js';
@@ -118,6 +119,15 @@ export function createApp(options: CreateAppOptions) {
     }),
   );
 
+  app.route(
+    '/api/app-update',
+    createAppUpdateRoutes({
+      staticDir: options.staticDir ?? null,
+      tokenSecret: options.tokenSecret,
+      authMiddleware,
+    }),
+  );
+
   app.all('/api/*', (c) =>
     c.json({ error: '接口不存在', code: 'NOT_FOUND' }, 404),
   );
@@ -126,6 +136,9 @@ export function createApp(options: CreateAppOptions) {
   if (options.staticDir) {
     const resolvedRoot = path.resolve(options.staticDir);
     app.get('*', async (c) => {
+      if (c.req.path === '/ota' || c.req.path.startsWith('/ota/')) {
+        return c.text('Not Found', 404);
+      }
       const reqPath = c.req.path === '/' ? '/index.html' : c.req.path;
       const candidate = path.resolve(resolvedRoot, `.${reqPath}`);
       if (!candidate.startsWith(resolvedRoot)) {

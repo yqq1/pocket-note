@@ -11,6 +11,15 @@ const config: CapacitorConfig = {
   android: {
     allowMixedContent: true,
   },
+  plugins: {
+    CapacitorUpdater: {
+      autoUpdate: false,
+      statsUrl: '',
+      autoDeleteFailed: true,
+      autoDeletePrevious: true,
+      resetWhenUpdate: true,
+    },
+  },
 };
 
 export default config;

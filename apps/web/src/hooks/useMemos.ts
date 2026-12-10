@@ -63,6 +63,12 @@ export function useMemos({
   const [searchQuery, setSearchQuery] = useState('');
   const [pendingUndo, setPendingUndo] = useState<PendingUndoMemo | null>(null);
   const undoTimerRef = useRef<number | null>(null);
+  // Keep a stable React/FLIP key when an optimistic tempId is replaced by the server UUID
+  const stableKeyMapRef = useRef<Map<string, string>>(new Map());
+
+  const getStableKey = useCallback((id: string) => {
+    return stableKeyMapRef.current.get(id) ?? id;
+  }, []);
 
   const fetchMemos = useCallback(async () => {
     if (!enabled) return;
@@ -154,6 +160,7 @@ export function useMemos({
           content,
           imageIds: uploadedImages.map((img) => img.id),
         });
+        stableKeyMapRef.current.set(created.id, tempId);
         setMemos((prev) => {
           const next = sortMemos(
             prev.map((m) => (m.id === tempId ? created : m)),
@@ -314,6 +321,7 @@ export function useMemos({
     searchQuery,
     setSearchQuery,
     pendingUndo,
+    getStableKey,
     refresh: fetchMemos,
     uploadImage,
     createMemo,

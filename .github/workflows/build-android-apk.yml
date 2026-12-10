@@ -34,6 +34,8 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build shared and web assets
+        env:
+          SKIP_OTA_BUNDLE: '1'
         run: |
           pnpm --filter @pocket-note/shared build
           pnpm --filter @pocket-note/web build

@@ -17,6 +17,7 @@ import { ImageLightbox } from './components/ImageLightbox';
 import { ServerSetupModal } from './components/ServerSetupModal';
 import { SettingsModal } from './components/SettingsModal';
 import { UndoToast } from './components/UndoToast';
+import { useAppUpdate } from './hooks/useAppUpdate';
 import { useAuthSession } from './hooks/useAuthSession';
 import { useChecklists } from './hooks/useChecklists';
 import { useMemos } from './hooks/useMemos';
@@ -47,6 +48,12 @@ export function App() {
   const [sseConnected, setSseConnected] = useState(false);
 
   const isReady = auth.stage === 'ready';
+
+  const appUpdate = useAppUpdate({
+    api: auth.api,
+    enabled: isReady,
+    isOffline: auth.isOffline,
+  });
 
   const checklistsState = useChecklists({
     api: auth.api,
@@ -296,6 +303,7 @@ export function App() {
               allCount={memosState.allCount}
               loading={memosState.loading}
               isOffline={auth.isOffline}
+              getStableKey={memosState.getStableKey}
               searchQuery={memosState.searchQuery}
               onSearchChange={memosState.setSearchQuery}
               mobileComposerOpen={mobileComposerOpen}
@@ -306,6 +314,7 @@ export function App() {
               onDeleteMemo={memosState.deleteMemo}
               onConvertMemo={setConvertTarget}
               onPreviewImage={setPreviewImageUrl}
+              hasAppUpdate={appUpdate.hasUpdate}
               onOpenSettings={() => setSettingsOpen(true)}
             />
           ) : (
@@ -330,6 +339,7 @@ export function App() {
               onToggleItem={checklistsState.toggleItem}
               onUpdateItem={checklistsState.updateItem}
               onDeleteItem={checklistsState.deleteItem}
+              hasAppUpdate={appUpdate.hasUpdate}
               onOpenSettings={() => setSettingsOpen(true)}
             />
           )}
@@ -378,6 +388,7 @@ export function App() {
         isOffline={auth.isOffline}
         sseConnected={sseConnected}
         cacheUpdatedAt={auth.cacheUpdatedAt}
+        appUpdate={appUpdate}
         onChangeTheme={setTheme}
         onChangeServer={() => setServerModalOpen(true)}
         onLogout={() => void auth.logout()}

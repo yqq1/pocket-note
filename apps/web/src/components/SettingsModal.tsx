@@ -1,4 +1,13 @@
-import { LogOut, Server, X } from 'lucide-react';
+import {
+  Download,
+  Loader2,
+  LogOut,
+  RefreshCw,
+  RotateCcw,
+  Server,
+  X,
+} from 'lucide-react';
+import type { AppUpdateState } from '../hooks/useAppUpdate';
 import type { ThemeMode } from '../lib/storage';
 import { formatRelativeTime } from '../lib/format';
 import { AnimatedOverlay } from './AnimatedOverlay';
@@ -10,10 +19,18 @@ interface SettingsModalProps {
   isOffline: boolean;
   sseConnected: boolean;
   cacheUpdatedAt: number | null;
+  appUpdate?: AppUpdateState;
   onChangeTheme: (mode: ThemeMode) => void;
   onChangeServer: () => void;
   onLogout: () => void;
   onClose: () => void;
+}
+
+function formatBundleSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  const kb = bytes / 1024;
+  if (kb < 1024) return `${kb.toFixed(0)} KB`;
+  return `${(kb / 1024).toFixed(2)} MB`;
 }
 
 export function SettingsModal({
@@ -23,11 +40,16 @@ export function SettingsModal({
   isOffline,
   sseConnected,
   cacheUpdatedAt,
+  appUpdate,
   onChangeTheme,
   onChangeServer,
   onLogout,
   onClose,
 }: SettingsModalProps) {
+  const isUpdateBusy =
+    appUpdate?.status === 'checking' ||
+    appUpdate?.status === 'downloading' ||
+    appUpdate?.status === 'applying';
   return (
     <AnimatedOverlay
       open={open}
@@ -101,6 +123,97 @@ export function SettingsModal({
             )}
           </div>
         </div>
+
+        {appUpdate?.supported && (
+          <div className="settings-group">
+            <span className="field-label">界面热更新</span>
+            <div className="settings-update-card">
+              <div className="settings-update-meta">
+                <span className="tabular">
+                  当前版本：{appUpdate.currentVersion}
+                </span>
+                {appUpdate.isCustomBundle && (
+                  <span className="settings-update-tag">已热更</span>
+                )}
+              </div>
+
+              {appUpdate.hasUpdate && appUpdate.latestBundle && (
+                <div className="settings-update-note accent tabular">
+                  发现新版本 {appUpdate.latestBundle.version}（约{' '}
+                  {formatBundleSize(appUpdate.latestBundle.sizeBytes)}）
+                </div>
+              )}
+
+              {appUpdate.status === 'up-to-date' && (
+                <div className="settings-update-note">当前已是最新版本</div>
+              )}
+
+              {appUpdate.status === 'unavailable' && (
+                <div className="settings-update-note">
+                  服务器暂未提供热更新包
+                </div>
+              )}
+
+              {appUpdate.status === 'error' && appUpdate.error && (
+                <div className="settings-update-note error">
+                  {appUpdate.error}
+                </div>
+              )}
+
+              <div className="settings-update-actions">
+                {appUpdate.hasUpdate ? (
+                  <button
+                    type="button"
+                    className="btn-primary btn-full"
+                    disabled={isOffline || isUpdateBusy}
+                    onClick={() => void appUpdate.applyUpdate()}
+                  >
+                    {isUpdateBusy ? (
+                      <Loader2 size={15} className="spin" />
+                    ) : (
+                      <Download size={15} />
+                    )}
+                    {appUpdate.status === 'downloading'
+                      ? '正在下载更新包...'
+                      : appUpdate.status === 'applying'
+                        ? '正在应用并重载...'
+                        : '立即更新界面'}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn-secondary btn-full"
+                    disabled={isOffline || isUpdateBusy}
+                    onClick={() => void appUpdate.checkForUpdate()}
+                  >
+                    {isUpdateBusy ? (
+                      <Loader2 size={15} className="spin" />
+                    ) : (
+                      <RefreshCw size={15} />
+                    )}
+                    {appUpdate.status === 'checking'
+                      ? '正在检查更新...'
+                      : appUpdate.status === 'applying'
+                        ? '正在重载界面...'
+                        : '检查界面更新'}
+                  </button>
+                )}
+
+                {appUpdate.isCustomBundle && (
+                  <button
+                    type="button"
+                    className="btn-ghost btn-full"
+                    disabled={isUpdateBusy}
+                    onClick={() => void appUpdate.resetToBuiltin()}
+                  >
+                    <RotateCcw size={14} />
+                    恢复 APK 内置版本
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <button

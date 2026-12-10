@@ -77,3 +77,17 @@ export interface ApiErrorResponse {
   code?: string;
   retryAfterSec?: number;
 }
+
+export interface AppUpdateBundleInfo {
+  version: string;
+  sha256: string;
+  sizeBytes: number;
+  builtAt: number;
+  commit: string | null;
+  downloadUrl: string;
+}
+
+export interface AppUpdateLatestResponse {
+  available: boolean;
+  bundle: AppUpdateBundleInfo | null;
+}

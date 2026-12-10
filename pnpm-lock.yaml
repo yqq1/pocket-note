@@ -50,6 +50,9 @@ importers:
       '@capacitor/preferences':
         specifier: ^7.0.0
         version: 7.0.4(@capacitor/core@7.6.11)
+      '@capgo/capacitor-updater':
+        specifier: ^7.53.0
+        version: 7.53.0(@capacitor/core@7.6.11)
       '@pocket-note/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -202,6 +205,11 @@ packages:
     resolution: {integrity: sha512-TJhkwaI2RCs/iDC9PjNczZV4h6JM4gUtTuKMeFdy0OwGgFEHf4TrtW2mFMc1TnPDalYQ91p9NT+UKgiJs9/xtg==}
     peerDependencies:
       '@capacitor/core': '>=7.0.0'
+
+  '@capgo/capacitor-updater@7.53.0':
+    resolution: {integrity: sha512-XO8t1nWIOHz+edtbfK3Gm8s/Qq14ZhvOZGK1PySQ3ZEYAZQqkD/7labSmj9ddp8i6qsrmAcS/oJi6WC7jtCLEA==}
+    peerDependencies:
+      '@capacitor/core': ^7.0.0
 
   '@emnapi/runtime@1.11.3':
     resolution: {integrity: sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA==}
@@ -1756,6 +1764,10 @@ snapshots:
       tslib: 2.9.1
 
   '@capacitor/preferences@7.0.4(@capacitor/core@7.6.11)':
+    dependencies:
+      '@capacitor/core': 7.6.11
+
+  '@capgo/capacitor-updater@7.53.0(@capacitor/core@7.6.11)':
     dependencies:
       '@capacitor/core': 7.6.11
 

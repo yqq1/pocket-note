@@ -11,6 +11,7 @@ body,
   height: 100%;
   margin: 0;
   padding: 0;
+  overflow: hidden;
 }
 
 body {
@@ -21,7 +22,6 @@ body {
   background: var(--bg-canvas);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  overflow-x: hidden;
 }
 
 button,
@@ -74,7 +74,8 @@ a:hover {
 /* ==================== Auth & Server Setup ==================== */
 
 .auth-screen {
-  min-height: 100%;
+  height: 100%;
+  overflow-y: auto;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -295,6 +296,7 @@ a:hover {
   height: 100%;
   width: 100%;
   background: var(--bg-canvas);
+  overflow: hidden;
 }
 
 .sidebar {
@@ -412,6 +414,7 @@ a:hover {
   flex-direction: column;
   height: 100%;
   position: relative;
+  overflow: hidden;
 }
 
 .offline-banner {
@@ -535,6 +538,7 @@ a:hover {
 }
 
 .icon-btn {
+  position: relative;
   width: 36px;
   height: 36px;
   border-radius: var(--radius-sm);
@@ -770,6 +774,7 @@ a:hover {
   min-height: 0;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   animation: view-enter 210ms var(--ease-enter);
 }
 
@@ -970,6 +975,7 @@ a:hover {
   flex: 1;
   min-height: 0;
   display: flex;
+  overflow: hidden;
 }
 
 .checklists-pane {
@@ -1170,7 +1176,7 @@ body.overlay-open .checklists-pane {
   border-radius: var(--radius-full);
   background: var(--accent-bg);
   transform-origin: left center;
-  transition: transform 280ms var(--ease-enter);
+  transition: transform 560ms var(--ease-enter);
 }
 
 /* Checklist detail canvas */
@@ -1663,18 +1669,27 @@ body.overlay-open .checklists-pane {
   bottom: 24px;
   transform: translateX(-50%);
   z-index: 50;
+  width: max-content;
+  max-width: calc(100vw - 24px);
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 10px 14px 13px 18px;
+  gap: 12px;
+  padding: 10px 14px 13px 16px;
   border-radius: var(--radius-md);
   background: #1c1b18;
   color: #faf9f6;
   border: 1px solid rgba(255, 255, 255, 0.08);
   font-size: 14px;
+  white-space: nowrap;
   box-shadow: var(--shadow-float);
   overflow: hidden;
   animation: toast-enter 280ms var(--ease-spring-pop);
+}
+
+.undo-toast-msg {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .undo-toast-bar {
@@ -1701,6 +1716,8 @@ body.overlay-open .checklists-pane {
   color: #ffffff;
   font-size: 13px;
   font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 /* ==================== Mobile Layout (< 768px) ==================== */
@@ -1945,21 +1962,8 @@ body.overlay-open .checklists-pane {
     display: none;
   }
 
-  .checklist-detail-scroll {
-    padding: calc(12px + var(--safe-top)) 16px 16px;
-  }
-
-  .add-item-dock {
-    padding: 10px 16px calc(68px + var(--safe-bottom));
-  }
-
   .check-item-actions {
     opacity: 1;
-  }
-
-  .undo-toast {
-    bottom: calc(128px + var(--safe-bottom));
-    max-width: calc(100vw - 24px);
   }
 
   /* Sheet-style modal on mobile */
@@ -2036,6 +2040,80 @@ body.overlay-open .checklists-pane {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
 
+.icon-btn-dot {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--bg-canvas);
+  pointer-events: none;
+}
+
+.settings-update-card {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settings-update-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.settings-update-tag {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.settings-update-note {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.settings-update-note.accent {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.settings-update-note.error {
+  color: var(--danger);
+}
+
+.settings-update-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spin {
+  animation: spin 900ms linear infinite;
+}
+
 /* Recipe #5: True prefers-reduced-motion — strip movement/scale/loops, keep gentle opacity fade */
 @media (prefers-reduced-motion: reduce) {
   .memo-row,
@@ -2046,7 +2124,8 @@ body.overlay-open .checklists-pane {
   .check-mark-path,
   .completion-badge,
   .skeleton-block,
-  .undo-toast {
+  .undo-toast,
+  .spin {
     animation: none;
   }
 

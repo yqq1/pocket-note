@@ -37,6 +37,7 @@ interface ChecklistsPageProps {
     patch: { title?: string; note?: string },
   ) => Promise<void>;
   onDeleteItem: (checklistId: string, itemId: string) => Promise<void>;
+  hasAppUpdate?: boolean;
   onOpenSettings: () => void;
 }
 
@@ -56,6 +57,7 @@ export function ChecklistsPage({
   onToggleItem,
   onUpdateItem,
   onDeleteItem,
+  hasAppUpdate = false,
   onOpenSettings,
 }: ChecklistsPageProps) {
   const [newListTitle, setNewListTitle] = useState('');
@@ -169,10 +171,11 @@ export function ChecklistsPage({
           <button
             type="button"
             className="icon-btn mobile-only"
-            aria-label="设置"
+            aria-label={hasAppUpdate ? '设置（有可用界面更新）' : '设置'}
             onClick={onOpenSettings}
           >
             <Settings size={19} />
+            {hasAppUpdate && <span className="icon-btn-dot" aria-hidden="true" />}
           </button>
         </div>
 
