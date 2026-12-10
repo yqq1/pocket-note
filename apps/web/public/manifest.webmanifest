@@ -1,0 +1,17 @@
+{
+  "name": "拾笺 · 随手记与清单",
+  "short_name": "拾笺",
+  "description": "个人自托管双端随手记与可复用检查清单",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAF9F6",
+  "theme_color": "#0F766E",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

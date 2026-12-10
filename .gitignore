@@ -1,0 +1,12 @@
+node_modules/
+dist/
+data/
+data-preview/
+.env
+*.log
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
+apps/web/android/app/build/
+apps/web/android/.gradle/
+apps/web/android/local.properties

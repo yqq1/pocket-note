@@ -1,0 +1,314 @@
+import { useCallback, useEffect, useState } from 'react';
+import type { Checklist } from '@pocket-note/shared';
+import { ApiClient, ApiError } from '../lib/api-client';
+import { readCachedChecklists, writeCachedChecklists } from '../lib/storage';
+
+interface UseChecklistsOptions {
+  api: ApiClient;
+  enabled: boolean;
+  onOnline: () => void;
+  onOffline: () => void;
+}
+
+export function useChecklists({
+  api,
+  enabled,
+  onOnline,
+  onOffline,
+}: UseChecklistsOptions) {
+  const [checklists, setChecklists] = useState<Checklist[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchChecklists = useCallback(async () => {
+    if (!enabled) return;
+    try {
+      const items = await api.listChecklists();
+      setChecklists(items);
+      setError(null);
+      onOnline();
+      void writeCachedChecklists(items);
+    } catch (err) {
+      if (err instanceof ApiError && err.isNetworkError) {
+        onOffline();
+      } else if (err instanceof Error) {
+        setError(err.message);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [api, enabled, onOnline, onOffline]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    let active = true;
+    setLoading(true);
+    void readCachedChecklists().then((cached) => {
+      if (active && cached.length > 0) {
+        setChecklists(cached);
+        setLoading(false);
+      }
+      if (active) {
+        void fetchChecklists();
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [enabled, fetchChecklists]);
+
+  const syncLocal = useCallback((next: Checklist[]) => {
+    setChecklists(next);
+    void writeCachedChecklists(next);
+  }, []);
+
+  const createChecklist = useCallback(
+    async (title: string) => {
+      const created = await api.createChecklist({ title });
+      setChecklists((prev) => {
+        const next = [...prev, created];
+        void writeCachedChecklists(next);
+        return next;
+      });
+      onOnline();
+      return created;
+    },
+    [api, onOnline],
+  );
+
+  const renameChecklist = useCallback(
+    async (id: string, title: string) => {
+      const snapshot = checklists;
+      setChecklists((prev) =>
+        prev.map((c) => (c.id === id ? { ...c, title } : c)),
+      );
+      try {
+        const updated = await api.updateChecklist(id, { title });
+        setChecklists((prev) => {
+          const next = prev.map((c) => (c.id === id ? updated : c));
+          void writeCachedChecklists(next);
+          return next;
+        });
+        onOnline();
+      } catch (err) {
+        setChecklists(snapshot);
+        if (err instanceof ApiError && err.isNetworkError) onOffline();
+        setError(err instanceof Error ? err.message : '重命名失败');
+        throw err;
+      }
+    },
+    [api, checklists, onOnline, onOffline],
+  );
+
+  const deleteChecklist = useCallback(
+    async (id: string) => {
+      const snapshot = checklists;
+      setChecklists((prev) => prev.filter((c) => c.id !== id));
+      try {
+        await api.deleteChecklist(id);
+        setChecklists((prev) => {
+          void writeCachedChecklists(prev);
+          return prev;
+        });
+        onOnline();
+      } catch (err) {
+        setChecklists(snapshot);
+        if (err instanceof ApiError && err.isNetworkError) onOffline();
+        setError(err instanceof Error ? err.message : '删除清单失败');
+        throw err;
+      }
+    },
+    [api, checklists, onOnline, onOffline],
+  );
+
+  const resetChecklist = useCallback(
+    async (id: string) => {
+      const snapshot = checklists;
+      setChecklists((prev) =>
+        prev.map((c) =>
+          c.id === id
+            ? {
+                ...c,
+                checkedCount: 0,
+                items: c.items.map((item) => ({ ...item, checked: false })),
+              }
+            : c,
+        ),
+      );
+      try {
+        const updated = await api.resetChecklist(id);
+        setChecklists((prev) => {
+          const next = prev.map((c) => (c.id === id ? updated : c));
+          void writeCachedChecklists(next);
+          return next;
+        });
+        onOnline();
+      } catch (err) {
+        setChecklists(snapshot);
+        if (err instanceof ApiError && err.isNetworkError) onOffline();
+        setError(err instanceof Error ? err.message : '重置失败');
+      }
+    },
+    [api, checklists, onOnline, onOffline],
+  );
+
+  const duplicateChecklist = useCallback(
+    async (id: string) => {
+      const created = await api.duplicateChecklist(id);
+      setChecklists((prev) => {
+        const next = [...prev, created];
+        void writeCachedChecklists(next);
+        return next;
+      });
+      onOnline();
+      return created;
+    },
+    [api, onOnline],
+  );
+
+  const addItem = useCallback(
+    async (checklistId: string, title: string, note = '') => {
+      const res = await api.createChecklistItem(checklistId, { title, note });
+      setChecklists((prev) => {
+        const next = prev.map((c) =>
+          c.id === checklistId ? res.checklist : c,
+        );
+        void writeCachedChecklists(next);
+        return next;
+      });
+      onOnline();
+      return res.item;
+    },
+    [api, onOnline],
+  );
+
+  const toggleItem = useCallback(
+    async (checklistId: string, itemId: string, checked: boolean) => {
+      const snapshot = checklists;
+      setChecklists((prev) =>
+        prev.map((c) => {
+          if (c.id !== checklistId) return c;
+          const items = c.items.map((it) =>
+            it.id === itemId ? { ...it, checked } : it,
+          );
+          return {
+            ...c,
+            items,
+            checkedCount: items.filter((i) => i.checked).length,
+          };
+        }),
+      );
+      try {
+        const res = await api.updateChecklistItem(checklistId, itemId, {
+          checked,
+        });
+        setChecklists((prev) => {
+          const next = prev.map((c) =>
+            c.id === checklistId ? res.checklist : c,
+          );
+          void writeCachedChecklists(next);
+          return next;
+        });
+        onOnline();
+      } catch (err) {
+        setChecklists(snapshot);
+        if (err instanceof ApiError && err.isNetworkError) onOffline();
+        setError(err instanceof Error ? err.message : '更新状态失败');
+      }
+    },
+    [api, checklists, onOnline, onOffline],
+  );
+
+  const updateItem = useCallback(
+    async (
+      checklistId: string,
+      itemId: string,
+      patch: { title?: string; note?: string },
+    ) => {
+      const snapshot = checklists;
+      setChecklists((prev) =>
+        prev.map((c) => {
+          if (c.id !== checklistId) return c;
+          return {
+            ...c,
+            items: c.items.map((it) =>
+              it.id === itemId
+                ? {
+                    ...it,
+                    title: patch.title ?? it.title,
+                    note: patch.note ?? it.note,
+                  }
+                : it,
+            ),
+          };
+        }),
+      );
+      try {
+        const res = await api.updateChecklistItem(checklistId, itemId, patch);
+        setChecklists((prev) => {
+          const next = prev.map((c) =>
+            c.id === checklistId ? res.checklist : c,
+          );
+          void writeCachedChecklists(next);
+          return next;
+        });
+        onOnline();
+      } catch (err) {
+        setChecklists(snapshot);
+        if (err instanceof ApiError && err.isNetworkError) onOffline();
+        setError(err instanceof Error ? err.message : '保存条目失败');
+        throw err;
+      }
+    },
+    [api, checklists, onOnline, onOffline],
+  );
+
+  const deleteItem = useCallback(
+    async (checklistId: string, itemId: string) => {
+      const snapshot = checklists;
+      setChecklists((prev) =>
+        prev.map((c) => {
+          if (c.id !== checklistId) return c;
+          const items = c.items.filter((i) => i.id !== itemId);
+          return {
+            ...c,
+            items,
+            totalCount: items.length,
+            checkedCount: items.filter((i) => i.checked).length,
+          };
+        }),
+      );
+      try {
+        await api.deleteChecklistItem(checklistId, itemId);
+        setChecklists((prev) => {
+          void writeCachedChecklists(prev);
+          return prev;
+        });
+        onOnline();
+      } catch (err) {
+        setChecklists(snapshot);
+        if (err instanceof ApiError && err.isNetworkError) onOffline();
+        setError(err instanceof Error ? err.message : '删除条目失败');
+      }
+    },
+    [api, checklists, onOnline, onOffline],
+  );
+
+  return {
+    checklists,
+    loading,
+    error,
+    clearError: () => setError(null),
+    refresh: fetchChecklists,
+    syncLocal,
+    createChecklist,
+    renameChecklist,
+    deleteChecklist,
+    resetChecklist,
+    duplicateChecklist,
+    addItem,
+    toggleItem,
+    updateItem,
+    deleteItem,
+  };
+}

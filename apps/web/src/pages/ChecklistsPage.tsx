@@ -1,0 +1,594 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import {
+  ArrowLeft,
+  Copy,
+  ListChecks,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Settings,
+  StickyNote,
+  Trash2,
+} from 'lucide-react';
+import type { Checklist, ChecklistItem } from '@pocket-note/shared';
+
+interface ChecklistsPageProps {
+  checklists: Checklist[];
+  loading: boolean;
+  isOffline: boolean;
+  selectedId: string | null;
+  mobileDetailOpen: boolean;
+  onSelectChecklist: (id: string | null, openMobileDetail?: boolean) => void;
+  onCreateChecklist: (title: string) => Promise<Checklist>;
+  onRenameChecklist: (id: string, title: string) => Promise<void>;
+  onDeleteChecklist: (id: string) => Promise<void>;
+  onResetChecklist: (id: string) => Promise<void>;
+  onDuplicateChecklist: (id: string) => Promise<Checklist>;
+  onAddItem: (checklistId: string, title: string, note: string) => Promise<unknown>;
+  onToggleItem: (
+    checklistId: string,
+    itemId: string,
+    checked: boolean,
+  ) => Promise<void>;
+  onUpdateItem: (
+    checklistId: string,
+    itemId: string,
+    patch: { title?: string; note?: string },
+  ) => Promise<void>;
+  onDeleteItem: (checklistId: string, itemId: string) => Promise<void>;
+  onOpenSettings: () => void;
+}
+
+export function ChecklistsPage({
+  checklists,
+  loading,
+  isOffline,
+  selectedId,
+  mobileDetailOpen,
+  onSelectChecklist,
+  onCreateChecklist,
+  onRenameChecklist,
+  onDeleteChecklist,
+  onResetChecklist,
+  onDuplicateChecklist,
+  onAddItem,
+  onToggleItem,
+  onUpdateItem,
+  onDeleteItem,
+  onOpenSettings,
+}: ChecklistsPageProps) {
+  const [newListTitle, setNewListTitle] = useState('');
+  const [creatingList, setCreatingList] = useState(false);
+
+  const [renaming, setRenaming] = useState(false);
+  const [titleDraft, setTitleDraft] = useState('');
+  const [confirmDeleteList, setConfirmDeleteList] = useState(false);
+
+  const [newItemTitle, setNewItemTitle] = useState('');
+  const [newItemNote, setNewItemNote] = useState('');
+  const [showNoteField, setShowNoteField] = useState(false);
+  const [addingItem, setAddingItem] = useState(false);
+
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const [editItemTitle, setEditItemTitle] = useState('');
+  const [editItemNote, setEditItemNote] = useState('');
+
+  const activeChecklist =
+    checklists.find((c) => c.id === selectedId) ?? checklists[0] ?? null;
+
+  useEffect(() => {
+    setRenaming(false);
+    setConfirmDeleteList(false);
+    setEditingItemId(null);
+  }, [activeChecklist?.id]);
+
+  const handleCreateList = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!newListTitle.trim() || creatingList || isOffline) return;
+    setCreatingList(true);
+    try {
+      const created = await onCreateChecklist(newListTitle.trim());
+      setNewListTitle('');
+      onSelectChecklist(created.id, true);
+    } finally {
+      setCreatingList(false);
+    }
+  };
+
+  const handleSaveRename = async () => {
+    if (!activeChecklist || !titleDraft.trim()) {
+      setRenaming(false);
+      return;
+    }
+    if (titleDraft.trim() !== activeChecklist.title) {
+      await onRenameChecklist(activeChecklist.id, titleDraft.trim());
+    }
+    setRenaming(false);
+  };
+
+  const handleAddItem = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!activeChecklist || !newItemTitle.trim() || addingItem || isOffline) {
+      return;
+    }
+    setAddingItem(true);
+    try {
+      await onAddItem(
+        activeChecklist.id,
+        newItemTitle.trim(),
+        newItemNote.trim(),
+      );
+      setNewItemTitle('');
+      setNewItemNote('');
+      setShowNoteField(false);
+    } finally {
+      setAddingItem(false);
+    }
+  };
+
+  const startEditItem = (item: ChecklistItem) => {
+    setEditingItemId(item.id);
+    setEditItemTitle(item.title);
+    setEditItemNote(item.note);
+  };
+
+  const saveEditItem = async (checklistId: string, itemId: string) => {
+    if (!editItemTitle.trim()) return;
+    await onUpdateItem(checklistId, itemId, {
+      title: editItemTitle.trim(),
+      note: editItemNote.trim(),
+    });
+    setEditingItemId(null);
+  };
+
+  const progressPct =
+    activeChecklist && activeChecklist.totalCount > 0
+      ? Math.round(
+          (activeChecklist.checkedCount / activeChecklist.totalCount) * 100,
+        )
+      : 0;
+
+  return (
+    <div className="checklists-layout">
+      {/* Left pane (or full screen on mobile when list view is active) */}
+      <aside
+        className={`checklists-pane ${mobileDetailOpen && activeChecklist ? 'mobile-hidden' : ''}`}
+      >
+        <div className="checklists-pane-header">
+          <h1 className="page-heading">
+            清单
+            <span className="page-heading-count mobile-only tabular">
+              {checklists.length}
+            </span>
+          </h1>
+          <button
+            type="button"
+            className="icon-btn mobile-only"
+            aria-label="设置"
+            onClick={onOpenSettings}
+          >
+            <Settings size={19} />
+          </button>
+        </div>
+
+        <form className="new-checklist-form" onSubmit={handleCreateList}>
+          <input
+            type="text"
+            className="new-checklist-input"
+            placeholder={isOffline ? '离线只读' : '新建清单，如：寒假回家'}
+            value={newListTitle}
+            disabled={isOffline}
+            onChange={(e) => setNewListTitle(e.target.value)}
+            aria-label="新建清单名称"
+          />
+          <button
+            type="submit"
+            className="btn-primary"
+            style={{ minHeight: '38px', padding: '0 12px' }}
+            disabled={isOffline || creatingList || !newListTitle.trim()}
+            aria-label="创建清单"
+          >
+            <Plus size={16} />
+          </button>
+        </form>
+
+        {loading && checklists.length === 0 ? (
+          <div className="empty-state">
+            <p className="empty-state-desc">正在同步清单...</p>
+          </div>
+        ) : checklists.length === 0 ? (
+          <div className="empty-state">
+            <ListChecks size={28} />
+            <p className="empty-state-title">还没有清单</p>
+            <p className="empty-state-desc">
+              比如先建一张“寒假回家”，提前记下要带的东西，当天逐个勾选确认
+            </p>
+          </div>
+        ) : (
+          <div className="checklist-summary-list">
+            {checklists.map((cl) => {
+              const pct =
+                cl.totalCount > 0
+                  ? Math.round((cl.checkedCount / cl.totalCount) * 100)
+                  : 0;
+              const isSelected = activeChecklist?.id === cl.id;
+              return (
+                <button
+                  key={cl.id}
+                  type="button"
+                  className={`checklist-summary-item ${isSelected ? 'active' : ''}`}
+                  onClick={() => onSelectChecklist(cl.id, true)}
+                >
+                  <div className="checklist-summary-top">
+                    <span className="checklist-summary-title">{cl.title}</span>
+                    <span className="checklist-summary-count tabular">
+                      {cl.checkedCount}/{cl.totalCount}
+                    </span>
+                  </div>
+                  <div className="progress-track">
+                    <div
+                      className="progress-fill"
+                      style={{ transform: `scaleX(${pct / 100})` }}
+                    />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </aside>
+
+      {/* Right detail pane (or full screen on mobile when detail is open) */}
+      <section
+        className={`checklist-detail-pane ${!mobileDetailOpen ? 'mobile-hidden' : ''}`}
+        aria-label="清单详情"
+      >
+        {!activeChecklist ? (
+          <div className="empty-state" style={{ margin: 'auto' }}>
+            <ListChecks size={32} />
+            <p className="empty-state-title">选择或新建一份清单</p>
+            <p className="empty-state-desc">
+              支持逐项勾选、条目备注、一键重置复用和整份复制
+            </p>
+          </div>
+        ) : (
+          <>
+            <div className="checklist-detail-scroll">
+              <div className="checklist-detail-inner">
+                {/* Mobile back row */}
+                <div className="mobile-only" style={{ marginBottom: 8 }}>
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    style={{ marginLeft: -10 }}
+                    onClick={() => onSelectChecklist(activeChecklist.id, false)}
+                  >
+                    <ArrowLeft size={18} />
+                    <span>返回清单</span>
+                  </button>
+                </div>
+
+                <div className="detail-header">
+                  <div className="detail-title-wrap">
+                    {renaming ? (
+                      <input
+                        type="text"
+                        className="detail-title-input"
+                        value={titleDraft}
+                        autoFocus
+                        onChange={(e) => setTitleDraft(e.target.value)}
+                        onBlur={() => void handleSaveRename()}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') void handleSaveRename();
+                          if (e.key === 'Escape') setRenaming(false);
+                        }}
+                      />
+                    ) : (
+                      <button
+                        type="button"
+                        className="detail-title-btn"
+                        disabled={isOffline}
+                        title="点击重命名清单"
+                        onClick={() => {
+                          setTitleDraft(activeChecklist.title);
+                          setRenaming(true);
+                        }}
+                      >
+                        {activeChecklist.title}
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="detail-actions">
+                    <button
+                      type="button"
+                      className="btn-ghost"
+                      disabled={isOffline || activeChecklist.checkedCount === 0}
+                      title="一键取消全部勾选（方便下次复用）"
+                      onClick={() => void onResetChecklist(activeChecklist.id)}
+                    >
+                      <RotateCcw size={15} />
+                      <span className="desktop-only">重置勾选</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className="btn-ghost"
+                      disabled={isOffline}
+                      title="复制一份独立的新清单"
+                      onClick={async () => {
+                        const dup = await onDuplicateChecklist(
+                          activeChecklist.id,
+                        );
+                        onSelectChecklist(dup.id, true);
+                      }}
+                    >
+                      <Copy size={15} />
+                      <span className="desktop-only">复制</span>
+                    </button>
+
+                    <span className="detail-actions-divider" aria-hidden="true" />
+
+                    {confirmDeleteList ? (
+                      <button
+                        type="button"
+                        className="btn-secondary btn-danger-ghost"
+                        disabled={isOffline}
+                        onClick={async () => {
+                          await onDeleteChecklist(activeChecklist.id);
+                          onSelectChecklist(null, false);
+                        }}
+                      >
+                        确认删除
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="icon-btn danger"
+                        disabled={isOffline}
+                        title="删除清单"
+                        aria-label="删除清单"
+                        onClick={() => setConfirmDeleteList(true)}
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="detail-progress-meta tabular" style={{ marginTop: 12 }}>
+                  <span>
+                    已确认 {activeChecklist.checkedCount} /{' '}
+                    {activeChecklist.totalCount} 项
+                  </span>
+                  <span>{progressPct}%</span>
+                </div>
+
+                <div className="progress-track large" style={{ marginTop: 6 }}>
+                  <div
+                    className="progress-fill"
+                    style={{ transform: `scaleX(${progressPct / 100})` }}
+                  />
+                </div>
+
+                {activeChecklist.items.length === 0 ? (
+                  <div className="empty-state">
+                    <p className="empty-state-title">清单还是空的</p>
+                    <p className="empty-state-desc">
+                      在下方输入框添加第一项要确认的物品或事项
+                    </p>
+                  </div>
+                ) : (
+                  <div className="checklist-items-list">
+                    {activeChecklist.items.map((item) => {
+                      const isEditing = editingItemId === item.id;
+                      return (
+                        <div
+                          key={item.id}
+                          className={`check-item-row ${item.checked ? 'checked' : ''} ${item.note ? 'has-note' : ''}`}
+                        >
+                          <button
+                            type="button"
+                            className="check-toggle-btn"
+                            disabled={isOffline}
+                            role="checkbox"
+                            aria-checked={item.checked}
+                            aria-label={`标记「${item.title}」为${item.checked ? '未完成' : '已完成'}`}
+                            onClick={() =>
+                              void onToggleItem(
+                                activeChecklist.id,
+                                item.id,
+                                !item.checked,
+                              )
+                            }
+                          >
+                            <span
+                              className={`check-box ${item.checked ? 'checked' : ''}`}
+                            >
+                              {item.checked && (
+                                <svg
+                                  width="14"
+                                  height="14"
+                                  viewBox="0 0 16 16"
+                                  fill="none"
+                                  aria-hidden="true"
+                                >
+                                  <path
+                                    className="check-mark-path"
+                                    d="M3.2 8.4L6.6 11.8L12.8 4.8"
+                                    stroke="currentColor"
+                                    strokeWidth="2.4"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                  />
+                                </svg>
+                              )}
+                            </span>
+                          </button>
+
+                          {isEditing ? (
+                            <div className="check-item-body" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                              <input
+                                type="text"
+                                className="text-input"
+                                style={{ minHeight: 36, padding: '6px 10px' }}
+                                value={editItemTitle}
+                                onChange={(e) => setEditItemTitle(e.target.value)}
+                                autoFocus
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    void saveEditItem(activeChecklist.id, item.id);
+                                  } else if (e.key === 'Escape') {
+                                    setEditingItemId(null);
+                                  }
+                                }}
+                              />
+                              <input
+                                type="text"
+                                className="add-note-input"
+                                placeholder="简短备注（可选）"
+                                value={editItemNote}
+                                onChange={(e) => setEditItemNote(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    void saveEditItem(activeChecklist.id, item.id);
+                                  }
+                                }}
+                              />
+                              <div className="memo-edit-actions">
+                                <button
+                                  type="button"
+                                  className="btn-secondary"
+                                  onClick={() => setEditingItemId(null)}
+                                >
+                                  取消
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn-primary"
+                                  style={{ minHeight: 36 }}
+                                  disabled={!editItemTitle.trim()}
+                                  onClick={() =>
+                                    void saveEditItem(activeChecklist.id, item.id)
+                                  }
+                                >
+                                  保存
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <>
+                              <div
+                                className="check-item-body"
+                                onClick={() => {
+                                  if (!isOffline) {
+                                    void onToggleItem(
+                                      activeChecklist.id,
+                                      item.id,
+                                      !item.checked,
+                                    );
+                                  }
+                                }}
+                                style={{ cursor: isOffline ? 'default' : 'pointer' }}
+                              >
+                                <div className="check-item-title">
+                                  {item.title}
+                                </div>
+                                {item.note && (
+                                  <div className="check-item-note">
+                                    {item.note}
+                                  </div>
+                                )}
+                              </div>
+
+                              <div className="check-item-actions">
+                                <button
+                                  type="button"
+                                  className="icon-btn"
+                                  disabled={isOffline}
+                                  title="编辑条目或备注"
+                                  aria-label="编辑条目"
+                                  onClick={() => startEditItem(item)}
+                                >
+                                  <Pencil size={14} />
+                                </button>
+                                <button
+                                  type="button"
+                                  className="icon-btn danger"
+                                  disabled={isOffline}
+                                  title="删除条目"
+                                  aria-label="删除条目"
+                                  onClick={() =>
+                                    void onDeleteItem(
+                                      activeChecklist.id,
+                                      item.id,
+                                    )
+                                  }
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Bottom quick-add item dock */}
+            <div className="add-item-dock">
+              <form className="add-item-form" onSubmit={handleAddItem}>
+                <div className="add-item-row">
+                  <input
+                    type="text"
+                    className="add-item-input"
+                    placeholder={
+                      isOffline ? '离线只读模式' : '添加新条目...'
+                    }
+                    value={newItemTitle}
+                    disabled={isOffline}
+                    onChange={(e) => setNewItemTitle(e.target.value)}
+                    aria-label="新清单条目"
+                  />
+                  <button
+                    type="button"
+                    className={`note-toggle-btn ${showNoteField ? 'active' : ''}`}
+                    disabled={isOffline}
+                    title="添加简短备注"
+                    aria-label="添加简短备注"
+                    aria-pressed={showNoteField}
+                    onClick={() => setShowNoteField((v) => !v)}
+                  >
+                    <StickyNote size={15} />
+                    <span>备注</span>
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn-primary"
+                    disabled={isOffline || addingItem || !newItemTitle.trim()}
+                  >
+                    添加
+                  </button>
+                </div>
+
+                {showNoteField && (
+                  <input
+                    type="text"
+                    className="add-note-input"
+                    placeholder="备注（如：手机和电脑两个充电器都要带）"
+                    value={newItemNote}
+                    disabled={isOffline}
+                    onChange={(e) => setNewItemNote(e.target.value)}
+                  />
+                )}
+              </form>
+            </div>
+          </>
+        )}
+      </section>
+    </div>
+  );
+}

@@ -1,0 +1,84 @@
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+  --bg-canvas: #faf9f6;
+  --bg-surface: #f3f1ec;
+  --bg-elevated: #ffffff;
+  --bg-hover: #eae7df;
+  --bg-active: #e2dfd6;
+
+  --text-primary: #1c1b18;
+  --text-secondary: #524f49;
+  --text-muted: #635f58;
+
+  --border-hairline: rgba(28, 27, 24, 0.08);
+  --border-strong: rgba(28, 27, 24, 0.16);
+
+  --accent-bg: #0f766e;
+  --accent-bg-hover: #115e59;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(15, 118, 110, 0.1);
+  --accent-text: #0f766e;
+
+  --danger-text: #c2410c;
+  --danger-bg: #c2410c;
+  --danger-soft: rgba(194, 65, 12, 0.1);
+
+  --offline-bg: #fef3c7;
+  --offline-text: #92400e;
+
+  --shadow-float: 0 10px 30px -8px rgba(28, 27, 24, 0.14),
+    0 2px 6px rgba(28, 27, 24, 0.06);
+  --shadow-modal: 0 24px 60px -12px rgba(28, 27, 24, 0.24);
+  --focus-ring: 0 0 0 2px var(--bg-canvas), 0 0 0 4px var(--accent-bg);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg-canvas: #161614;
+  --bg-surface: #1f1e1b;
+  --bg-elevated: #272622;
+  --bg-hover: #2f2d28;
+  --bg-active: #383630;
+
+  --text-primary: #f2f0ea;
+  --text-secondary: #b8b3a8;
+  --text-muted: #9e998e;
+
+  --border-hairline: rgba(242, 240, 234, 0.09);
+  --border-strong: rgba(242, 240, 234, 0.18);
+
+  --accent-bg: #0d9488;
+  --accent-bg-hover: #0f766e;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(45, 212, 191, 0.14);
+  --accent-text: #2dd4bf;
+
+  --danger-text: #fb923c;
+  --danger-bg: #c2410c;
+  --danger-soft: rgba(251, 146, 60, 0.14);
+
+  --offline-bg: #3b2d12;
+  --offline-text: #fde68a;
+
+  --shadow-float: 0 12px 32px -8px rgba(0, 0, 0, 0.5);
+  --shadow-modal: 0 24px 60px -12px rgba(0, 0, 0, 0.65);
+  --focus-ring: 0 0 0 2px var(--bg-canvas), 0 0 0 4px var(--accent-text);
+}
+
+:root {
+  --font-sans: 'PingFang SC', 'Microsoft YaHei UI', 'Segoe UI', -apple-system,
+    BlinkMacSystemFont, system-ui, sans-serif;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-full: 9999px;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --duration-fast: 150ms;
+  --duration-base: 220ms;
+  --duration-exit: 145ms;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-top: env(safe-area-inset-top, 0px);
+}

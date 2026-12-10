@@ -1,0 +1,18 @@
+{
+  "name": "pocket-note",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0",
+    "pnpm": ">=9.0.0"
+  },
+  "scripts": {
+    "dev:server": "pnpm --filter @pocket-note/server dev",
+    "dev:web": "pnpm --filter @pocket-note/web dev",
+    "build": "pnpm --filter @pocket-note/shared build && pnpm --filter @pocket-note/web build && pnpm --filter @pocket-note/server build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm --filter @pocket-note/server test",
+    "cap:sync": "pnpm --filter @pocket-note/web cap:sync"
+  }
+}

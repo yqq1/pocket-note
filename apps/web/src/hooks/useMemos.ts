@@ -1,0 +1,326 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  UNDO_TOAST_MS,
+  type ConvertMemoToChecklistInput,
+  type Memo,
+  type MemoStatus,
+  type UploadedImageResponse,
+} from '@pocket-note/shared';
+import { ApiClient, ApiError } from '../lib/api-client';
+import { compressImageBeforeUpload } from '../lib/image-compress';
+import { readCachedMemos, writeCachedMemos } from '../lib/storage';
+
+const STATUS_WEIGHT: Record<MemoStatus, number> = {
+  pinned: 0,
+  normal: 1,
+  abandoned: 2,
+};
+
+function sortMemos(list: Memo[]): Memo[] {
+  return [...list].sort((a, b) => {
+    const wa = STATUS_WEIGHT[a.status];
+    const wb = STATUS_WEIGHT[b.status];
+    if (wa !== wb) return wa - wb;
+    const ta =
+      a.status === 'pinned'
+        ? (a.pinnedAt ?? a.createdAt)
+        : a.status === 'normal'
+          ? a.createdAt
+          : a.updatedAt;
+    const tb =
+      b.status === 'pinned'
+        ? (b.pinnedAt ?? b.createdAt)
+        : b.status === 'normal'
+          ? b.createdAt
+          : b.updatedAt;
+    return tb - ta;
+  });
+}
+
+export interface PendingUndoMemo {
+  memo: Memo;
+  expiresAt: number;
+}
+
+interface UseMemosOptions {
+  api: ApiClient;
+  enabled: boolean;
+  onOnline: () => void;
+  onOffline: () => void;
+  onChecklistsChanged?: () => void;
+}
+
+export function useMemos({
+  api,
+  enabled,
+  onOnline,
+  onOffline,
+  onChecklistsChanged,
+}: UseMemosOptions) {
+  const [memos, setMemos] = useState<Memo[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [pendingUndo, setPendingUndo] = useState<PendingUndoMemo | null>(null);
+  const undoTimerRef = useRef<number | null>(null);
+
+  const fetchMemos = useCallback(async () => {
+    if (!enabled) return;
+    try {
+      const items = await api.listMemos();
+      const sorted = sortMemos(items);
+      setMemos(sorted);
+      setError(null);
+      onOnline();
+      void writeCachedMemos(sorted);
+    } catch (err) {
+      if (err instanceof ApiError && err.isNetworkError) {
+        onOffline();
+      } else if (err instanceof Error) {
+        setError(err.message);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [api, enabled, onOnline, onOffline]);
+
+  // Load offline snapshot immediately, then refresh from server
+  useEffect(() => {
+    if (!enabled) return;
+    let active = true;
+    setLoading(true);
+    void readCachedMemos().then((cached) => {
+      if (active && cached.length > 0) {
+        setMemos(sortMemos(cached));
+        setLoading(false);
+      }
+      if (active) {
+        void fetchMemos();
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [enabled, fetchMemos]);
+
+  const filteredMemos = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return memos;
+    return memos.filter((m) => m.content.toLowerCase().includes(q));
+  }, [memos, searchQuery]);
+
+  const grouped = useMemo(() => {
+    const pinned: Memo[] = [];
+    const normal: Memo[] = [];
+    const abandoned: Memo[] = [];
+    for (const m of filteredMemos) {
+      if (m.status === 'pinned') pinned.push(m);
+      else if (m.status === 'normal') normal.push(m);
+      else abandoned.push(m);
+    }
+    return { pinned, normal, abandoned };
+  }, [filteredMemos]);
+
+  const uploadImage = useCallback(
+    async (file: File): Promise<UploadedImageResponse> => {
+      const optimized = await compressImageBeforeUpload(file);
+      return api.uploadImage(optimized);
+    },
+    [api],
+  );
+
+  const createMemo = useCallback(
+    async (content: string, uploadedImages: UploadedImageResponse[]) => {
+      const tempId = `temp-${Date.now()}`;
+      const now = Date.now();
+      const optimistic: Memo = {
+        id: tempId,
+        content,
+        status: 'normal',
+        pinnedAt: null,
+        createdAt: now,
+        updatedAt: now,
+        images: uploadedImages.map((img, idx) => ({
+          ...img,
+          sortOrder: idx,
+        })),
+      };
+
+      setMemos((prev) => sortMemos([optimistic, ...prev]));
+      setError(null);
+
+      try {
+        const created = await api.createMemo({
+          content,
+          imageIds: uploadedImages.map((img) => img.id),
+        });
+        setMemos((prev) => {
+          const next = sortMemos(
+            prev.map((m) => (m.id === tempId ? created : m)),
+          );
+          void writeCachedMemos(next);
+          return next;
+        });
+        onOnline();
+        return created;
+      } catch (err) {
+        setMemos((prev) => prev.filter((m) => m.id !== tempId));
+        if (err instanceof ApiError && err.isNetworkError) onOffline();
+        setError(err instanceof Error ? err.message : '发送失败');
+        throw err;
+      }
+    },
+    [api, onOnline, onOffline],
+  );
+
+  const updateMemo = useCallback(
+    async (id: string, patch: { content?: string; status?: MemoStatus }) => {
+      const prevSnapshot = memos;
+      const now = Date.now();
+      setMemos((prev) =>
+        sortMemos(
+          prev.map((m) => {
+            if (m.id !== id) return m;
+            const nextStatus = patch.status ?? m.status;
+            return {
+              ...m,
+              content: patch.content ?? m.content,
+              status: nextStatus,
+              pinnedAt:
+                nextStatus === 'pinned'
+                  ? m.status === 'pinned'
+                    ? (m.pinnedAt ?? now)
+                    : now
+                  : null,
+              updatedAt: now,
+            };
+          }),
+        ),
+      );
+
+      try {
+        const updated = await api.updateMemo(id, patch);
+        setMemos((prev) => {
+          const next = sortMemos(prev.map((m) => (m.id === id ? updated : m)));
+          void writeCachedMemos(next);
+          return next;
+        });
+        onOnline();
+      } catch (err) {
+        setMemos(prevSnapshot);
+        if (err instanceof ApiError && err.isNetworkError) onOffline();
+        setError(err instanceof Error ? err.message : '更新失败');
+        throw err;
+      }
+    },
+    [api, memos, onOnline, onOffline],
+  );
+
+  const deleteMemo = useCallback(
+    async (memo: Memo) => {
+      const prevSnapshot = memos;
+      setMemos((prev) => prev.filter((m) => m.id !== memo.id));
+
+      if (undoTimerRef.current !== null) {
+        window.clearTimeout(undoTimerRef.current);
+      }
+      setPendingUndo({ memo, expiresAt: Date.now() + UNDO_TOAST_MS });
+      undoTimerRef.current = window.setTimeout(() => {
+        setPendingUndo(null);
+        undoTimerRef.current = null;
+      }, UNDO_TOAST_MS);
+
+      try {
+        await api.deleteMemo(memo.id);
+        setMemos((prev) => {
+          void writeCachedMemos(prev);
+          return prev;
+        });
+        onOnline();
+      } catch (err) {
+        setMemos(prevSnapshot);
+        setPendingUndo(null);
+        if (err instanceof ApiError && err.isNetworkError) onOffline();
+        setError(err instanceof Error ? err.message : '删除失败');
+      }
+    },
+    [api, memos, onOnline, onOffline],
+  );
+
+  const undoDelete = useCallback(async () => {
+    if (!pendingUndo) return;
+    const target = pendingUndo.memo;
+    if (undoTimerRef.current !== null) {
+      window.clearTimeout(undoTimerRef.current);
+      undoTimerRef.current = null;
+    }
+    setPendingUndo(null);
+
+    try {
+      const restored = await api.restoreMemo(target.id);
+      setMemos((prev) => {
+        const without = prev.filter((m) => m.id !== restored.id);
+        const next = sortMemos([restored, ...without]);
+        void writeCachedMemos(next);
+        return next;
+      });
+      onOnline();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '撤销失败');
+    }
+  }, [api, pendingUndo, onOnline]);
+
+  const dismissUndo = useCallback(() => {
+    if (undoTimerRef.current !== null) {
+      window.clearTimeout(undoTimerRef.current);
+      undoTimerRef.current = null;
+    }
+    setPendingUndo(null);
+  }, []);
+
+  const convertToChecklist = useCallback(
+    async (memoId: string, input: ConvertMemoToChecklistInput) => {
+      const res = await api.convertMemoToChecklist(memoId, input);
+      if (res.deletedMemo) {
+        setMemos((prev) => {
+          const next = prev.filter((m) => m.id !== memoId);
+          void writeCachedMemos(next);
+          return next;
+        });
+      }
+      onChecklistsChanged?.();
+      onOnline();
+      return res;
+    },
+    [api, onChecklistsChanged, onOnline],
+  );
+
+  useEffect(() => {
+    return () => {
+      if (undoTimerRef.current !== null) {
+        window.clearTimeout(undoTimerRef.current);
+      }
+    };
+  }, []);
+
+  return {
+    memos: filteredMemos,
+    allCount: memos.length,
+    activeCount: memos.filter((m) => m.status !== 'abandoned').length,
+    grouped,
+    loading,
+    error,
+    clearError: () => setError(null),
+    searchQuery,
+    setSearchQuery,
+    pendingUndo,
+    refresh: fetchMemos,
+    uploadImage,
+    createMemo,
+    updateMemo,
+    deleteMemo,
+    undoDelete,
+    dismissUndo,
+    convertToChecklist,
+  };
+}

@@ -1,0 +1,16 @@
+services:
+  pocket-note:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: pocket-note
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3080}:${PORT:-3080}"
+    env_file:
+      - .env
+    environment:
+      - DATA_DIR=/app/data
+      - STATIC_DIR=/app/public
+    volumes:
+      - ./data:/app/data
