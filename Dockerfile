@@ -19,7 +19,7 @@ RUN pnpm --filter @pocket-note/shared build \
   && pnpm --filter @pocket-note/server build
 
 # Prune devDependencies for minimal runtime
-RUN pnpm --filter @pocket-note/server --prod deploy /app/deploy
+RUN pnpm --filter @pocket-note/server --prod --legacy deploy /app/deploy
 
 # Stage 2: Minimal production runtime
 FROM node:24-slim AS runner
