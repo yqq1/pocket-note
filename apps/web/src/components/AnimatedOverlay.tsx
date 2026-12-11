@@ -5,6 +5,7 @@ import {
   type ReactNode,
   type TransitionEvent,
 } from 'react';
+import { createPortal } from 'react-dom';
 
 interface AnimatedOverlayProps {
   open: boolean;
@@ -139,7 +140,7 @@ export function AnimatedOverlay({
   const backdropClass =
     variant === 'lightbox' ? 'lightbox-backdrop' : 'modal-backdrop';
 
-  return (
+  return createPortal(
     <div
       ref={backdropRef}
       className={backdropClass}
@@ -155,6 +156,7 @@ export function AnimatedOverlay({
       }}
     >
       {children}
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -10,8 +10,10 @@ import {
   Settings,
   StickyNote,
   Trash2,
+  X,
 } from 'lucide-react';
 import type { Checklist, ChecklistItem } from '@pocket-note/shared';
+import { AnimatedOverlay } from '../components/AnimatedOverlay';
 
 interface ChecklistsPageProps {
   checklists: Checklist[];
@@ -19,6 +21,10 @@ interface ChecklistsPageProps {
   isOffline: boolean;
   selectedId: string | null;
   mobileDetailOpen: boolean;
+  mobileCreateListOpen?: boolean;
+  onSetMobileCreateListOpen?: (open: boolean) => void;
+  mobileAddItemOpen?: boolean;
+  onSetMobileAddItemOpen?: (open: boolean) => void;
   onSelectChecklist: (id: string | null, openMobileDetail?: boolean) => void;
   onCreateChecklist: (title: string) => Promise<Checklist>;
   onRenameChecklist: (id: string, title: string) => Promise<void>;
@@ -47,6 +53,10 @@ export function ChecklistsPage({
   isOffline,
   selectedId,
   mobileDetailOpen,
+  mobileCreateListOpen = false,
+  onSetMobileCreateListOpen,
+  mobileAddItemOpen = false,
+  onSetMobileAddItemOpen,
   onSelectChecklist,
   onCreateChecklist,
   onRenameChecklist,
@@ -76,6 +86,11 @@ export function ChecklistsPage({
   const [editItemTitle, setEditItemTitle] = useState('');
   const [editItemNote, setEditItemNote] = useState('');
 
+  const [mobileListTitle, setMobileListTitle] = useState('');
+  const [mobileItemTitle, setMobileItemTitle] = useState('');
+  const [mobileItemNote, setMobileItemNote] = useState('');
+  const mobileItemInputRef = useRef<HTMLInputElement>(null);
+
   const activeChecklist =
     checklists.find((c) => c.id === selectedId) ?? checklists[0] ?? null;
 
@@ -95,6 +110,45 @@ export function ChecklistsPage({
       onSelectChecklist(created.id, true);
     } finally {
       setCreatingList(false);
+    }
+  };
+
+  const handleMobileCreateList = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!mobileListTitle.trim() || creatingList || isOffline) return;
+    setCreatingList(true);
+    try {
+      const created = await onCreateChecklist(mobileListTitle.trim());
+      setMobileListTitle('');
+      onSetMobileCreateListOpen?.(false);
+      onSelectChecklist(created.id, true);
+    } finally {
+      setCreatingList(false);
+    }
+  };
+
+  const submitMobileAddItem = async (keepOpen: boolean) => {
+    if (!activeChecklist || !mobileItemTitle.trim() || addingItem || isOffline) {
+      return;
+    }
+    setAddingItem(true);
+    try {
+      await onAddItem(
+        activeChecklist.id,
+        mobileItemTitle.trim(),
+        mobileItemNote.trim(),
+      );
+      setMobileItemTitle('');
+      setMobileItemNote('');
+      if (keepOpen) {
+        window.requestAnimationFrame(() => {
+          mobileItemInputRef.current?.focus();
+        });
+      } else {
+        onSetMobileAddItemOpen?.(false);
+      }
+    } finally {
+      setAddingItem(false);
     }
   };
 
@@ -179,7 +233,7 @@ export function ChecklistsPage({
           </button>
         </div>
 
-        <form className="new-checklist-form" onSubmit={handleCreateList}>
+        <form className="new-checklist-form desktop-only" onSubmit={handleCreateList}>
           <input
             type="text"
             className="new-checklist-input"
@@ -550,8 +604,8 @@ export function ChecklistsPage({
                     })}
                   </div>
                 )}
-                {/* Bottom quick-add item dock (inline-sticky on desktop, docked above nav on mobile) */}
-                <div className="add-item-dock">
+                {/* Bottom quick-add item dock (desktop inline-sticky; mobile uses bottom-right + sheet) */}
+                <div className="add-item-dock desktop-only">
                   <form className="add-item-form" onSubmit={handleAddItem}>
                     <div className="add-item-row">
                       <input
@@ -603,6 +657,140 @@ export function ChecklistsPage({
           </>
         )}
       </section>
+
+      {/* Mobile Create Checklist Bottom Sheet */}
+      <AnimatedOverlay
+        open={mobileCreateListOpen}
+        onClose={() => onSetMobileCreateListOpen?.(false)}
+        ariaLabelledBy="mobile-create-list-title"
+      >
+        <div className="modal-panel">
+          <div className="modal-header">
+            <h2
+              id="mobile-create-list-title"
+              className="modal-title"
+              style={{ display: 'flex', alignItems: 'center', gap: 8 }}
+            >
+              <ListChecks size={17} />
+              新建清单
+            </h2>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="关闭"
+              onClick={() => onSetMobileCreateListOpen?.(false)}
+            >
+              <X size={18} />
+            </button>
+          </div>
+          <form onSubmit={handleMobileCreateList}>
+            <div className="modal-field">
+              <input
+                type="text"
+                className="text-input"
+                placeholder="输入清单名称"
+                value={mobileListTitle}
+                disabled={isOffline}
+                autoFocus={mobileCreateListOpen}
+                onChange={(e) => setMobileListTitle(e.target.value)}
+                aria-label="清单名称"
+              />
+            </div>
+            <div className="modal-footer">
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => onSetMobileCreateListOpen?.(false)}
+              >
+                取消
+              </button>
+              <button
+                type="submit"
+                className="btn-primary"
+                disabled={isOffline || creatingList || !mobileListTitle.trim()}
+              >
+                {creatingList ? '正在创建...' : '创建'}
+              </button>
+            </div>
+          </form>
+        </div>
+      </AnimatedOverlay>
+
+      {/* Mobile Add Checklist Item Bottom Sheet */}
+      <AnimatedOverlay
+        open={mobileAddItemOpen && Boolean(activeChecklist)}
+        onClose={() => onSetMobileAddItemOpen?.(false)}
+        ariaLabelledBy="mobile-add-item-title"
+      >
+        <div className="modal-panel">
+          <div className="modal-header">
+            <h2
+              id="mobile-add-item-title"
+              className="modal-title"
+              style={{ display: 'flex', alignItems: 'center', gap: 8 }}
+            >
+              <Plus size={17} />
+              添加清单条目
+            </h2>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="关闭"
+              onClick={() => onSetMobileAddItemOpen?.(false)}
+            >
+              <X size={18} />
+            </button>
+          </div>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void submitMobileAddItem(false);
+            }}
+          >
+            <div className="modal-field">
+              <input
+                ref={mobileItemInputRef}
+                type="text"
+                className="text-input"
+                placeholder="添加新条目..."
+                value={mobileItemTitle}
+                disabled={isOffline}
+                autoFocus={mobileAddItemOpen}
+                onChange={(e) => setMobileItemTitle(e.target.value)}
+                aria-label="条目内容"
+              />
+            </div>
+            <div className="modal-field">
+              <input
+                type="text"
+                className="text-input"
+                placeholder="备注（可选）"
+                value={mobileItemNote}
+                disabled={isOffline}
+                onChange={(e) => setMobileItemNote(e.target.value)}
+                aria-label="条目备注"
+              />
+            </div>
+            <div className="modal-footer">
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={isOffline || addingItem || !mobileItemTitle.trim()}
+                onClick={() => void submitMobileAddItem(true)}
+              >
+                添加并继续
+              </button>
+              <button
+                type="submit"
+                className="btn-primary"
+                disabled={isOffline || addingItem || !mobileItemTitle.trim()}
+              >
+                {addingItem ? '添加中...' : '添加'}
+              </button>
+            </div>
+          </form>
+        </div>
+      </AnimatedOverlay>
     </div>
   );
 }

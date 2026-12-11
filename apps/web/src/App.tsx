@@ -5,6 +5,7 @@ import {
   LogOut,
   Moon,
   PenLine,
+  Plus,
   Settings,
   Sun,
   SunMoon,
@@ -22,6 +23,7 @@ import { useAppUpdate } from './hooks/useAppUpdate';
 import { useAuthSession } from './hooks/useAuthSession';
 import { useChecklists } from './hooks/useChecklists';
 import { useMemos } from './hooks/useMemos';
+import { useIsMobile, useMobilePager } from './hooks/useMobilePager';
 import { useTheme } from './hooks/useTheme';
 import { isNativeApp } from './lib/platform';
 import { SseClient } from './lib/sse-client';
@@ -42,6 +44,8 @@ export function App() {
   );
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
   const [mobileComposerOpen, setMobileComposerOpen] = useState(false);
+  const [mobileCreateListOpen, setMobileCreateListOpen] = useState(false);
+  const [mobileAddItemOpen, setMobileAddItemOpen] = useState(false);
   const [convertTarget, setConvertTarget] = useState<Memo | null>(null);
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -49,6 +53,30 @@ export function App() {
   const [sseConnected, setSseConnected] = useState(false);
 
   const isReady = auth.stage === 'ready';
+  const isMobile = useIsMobile();
+  const activePageIndex: 0 | 1 = activeTab === 'memos' ? 0 : 1;
+  const inMobileChecklistDetail =
+    activeTab === 'checklists' && mobileDetailOpen;
+  const anyOverlayOpen =
+    mobileComposerOpen ||
+    mobileCreateListOpen ||
+    mobileAddItemOpen ||
+    Boolean(convertTarget) ||
+    settingsOpen ||
+    serverModalOpen ||
+    Boolean(previewImageUrl);
+
+  const pager = useMobilePager({
+    enabled: isReady && isMobile,
+    activeIndex: activePageIndex,
+    disabled: anyOverlayOpen || inMobileChecklistDetail,
+    onChangeIndex: (next) => {
+      setActiveTab(next === 0 ? 'memos' : 'checklists');
+      if (next === 0) {
+        setMobileDetailOpen(false);
+      }
+    },
+  });
 
   const appUpdate = useAppUpdate({
     api: auth.api,
@@ -141,6 +169,10 @@ export function App() {
         setSettingsOpen(false);
       } else if (mobileComposerOpen) {
         setMobileComposerOpen(false);
+      } else if (mobileAddItemOpen) {
+        setMobileAddItemOpen(false);
+      } else if (mobileCreateListOpen) {
+        setMobileCreateListOpen(false);
       } else if (activeTab === 'checklists' && mobileDetailOpen) {
         setMobileDetailOpen(false);
       } else if (activeTab === 'checklists') {
@@ -161,6 +193,8 @@ export function App() {
     serverModalOpen,
     settingsOpen,
     mobileComposerOpen,
+    mobileAddItemOpen,
+    mobileCreateListOpen,
     activeTab,
     mobileDetailOpen,
   ]);
@@ -303,79 +337,188 @@ export function App() {
           </div>
         )}
 
-        <div key={activeTab} className="view-stage">
-          {activeTab === 'memos' ? (
-            <MemosPage
-              grouped={memosState.grouped}
-              allCount={memosState.allCount}
-              loading={memosState.loading}
-              isOffline={auth.isOffline}
-              getStableKey={memosState.getStableKey}
-              searchQuery={memosState.searchQuery}
-              onSearchChange={memosState.setSearchQuery}
-              mobileComposerOpen={mobileComposerOpen}
-              onSetMobileComposerOpen={setMobileComposerOpen}
-              onUploadImage={memosState.uploadImage}
-              onCreateMemo={memosState.createMemo}
-              onUpdateMemo={memosState.updateMemo}
-              onDeleteMemo={memosState.deleteMemo}
-              onConvertMemo={setConvertTarget}
-              onPreviewImage={setPreviewImageUrl}
-              hasAppUpdate={appUpdate.hasUpdate}
-              onOpenSettings={() => setSettingsOpen(true)}
-            />
-          ) : (
-            <ChecklistsPage
-              checklists={checklistsState.checklists}
-              loading={checklistsState.loading}
-              isOffline={auth.isOffline}
-              selectedId={selectedChecklistId}
-              mobileDetailOpen={mobileDetailOpen}
-              onSelectChecklist={(id, openMobile) => {
-                setSelectedChecklistId(id);
-                if (openMobile !== undefined) {
-                  setMobileDetailOpen(openMobile);
-                }
-              }}
-              onCreateChecklist={checklistsState.createChecklist}
-              onRenameChecklist={checklistsState.renameChecklist}
-              onDeleteChecklist={checklistsState.deleteChecklist}
-              onResetChecklist={checklistsState.resetChecklist}
-              onDuplicateChecklist={checklistsState.duplicateChecklist}
-              onAddItem={checklistsState.addItem}
-              onToggleItem={checklistsState.toggleItem}
-              onUpdateItem={checklistsState.updateItem}
-              onDeleteItem={checklistsState.deleteItem}
-              hasAppUpdate={appUpdate.hasUpdate}
-              onOpenSettings={() => setSettingsOpen(true)}
-            />
-          )}
-        </div>
+        {isMobile ? (
+          <div className="mobile-pager-viewport" ref={pager.viewportRef}>
+            <div className="mobile-pager-track" ref={pager.trackRef}>
+              <div
+                className="mobile-pager-page"
+                aria-hidden={activeTab !== 'memos'}
+              >
+                <MemosPage
+                  grouped={memosState.grouped}
+                  allCount={memosState.allCount}
+                  loading={memosState.loading}
+                  isOffline={auth.isOffline}
+                  getStableKey={memosState.getStableKey}
+                  searchQuery={memosState.searchQuery}
+                  onSearchChange={memosState.setSearchQuery}
+                  mobileComposerOpen={mobileComposerOpen}
+                  onSetMobileComposerOpen={setMobileComposerOpen}
+                  onUploadImage={memosState.uploadImage}
+                  onCreateMemo={memosState.createMemo}
+                  onUpdateMemo={memosState.updateMemo}
+                  onDeleteMemo={memosState.deleteMemo}
+                  onConvertMemo={setConvertTarget}
+                  onPreviewImage={setPreviewImageUrl}
+                  hasAppUpdate={appUpdate.hasUpdate}
+                  onOpenSettings={() => setSettingsOpen(true)}
+                />
+              </div>
+
+              <div
+                className="mobile-pager-page"
+                aria-hidden={activeTab !== 'checklists'}
+              >
+                <ChecklistsPage
+                  checklists={checklistsState.checklists}
+                  loading={checklistsState.loading}
+                  isOffline={auth.isOffline}
+                  selectedId={selectedChecklistId}
+                  mobileDetailOpen={mobileDetailOpen}
+                  mobileCreateListOpen={mobileCreateListOpen}
+                  onSetMobileCreateListOpen={setMobileCreateListOpen}
+                  mobileAddItemOpen={mobileAddItemOpen}
+                  onSetMobileAddItemOpen={setMobileAddItemOpen}
+                  onSelectChecklist={(id, openMobile) => {
+                    setSelectedChecklistId(id);
+                    if (openMobile !== undefined) {
+                      setMobileDetailOpen(openMobile);
+                    }
+                  }}
+                  onCreateChecklist={checklistsState.createChecklist}
+                  onRenameChecklist={checklistsState.renameChecklist}
+                  onDeleteChecklist={checklistsState.deleteChecklist}
+                  onResetChecklist={checklistsState.resetChecklist}
+                  onDuplicateChecklist={checklistsState.duplicateChecklist}
+                  onAddItem={checklistsState.addItem}
+                  onToggleItem={checklistsState.toggleItem}
+                  onUpdateItem={checklistsState.updateItem}
+                  onDeleteItem={checklistsState.deleteItem}
+                  hasAppUpdate={appUpdate.hasUpdate}
+                  onOpenSettings={() => setSettingsOpen(true)}
+                />
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div key={activeTab} className="view-stage">
+            {activeTab === 'memos' ? (
+              <MemosPage
+                grouped={memosState.grouped}
+                allCount={memosState.allCount}
+                loading={memosState.loading}
+                isOffline={auth.isOffline}
+                getStableKey={memosState.getStableKey}
+                searchQuery={memosState.searchQuery}
+                onSearchChange={memosState.setSearchQuery}
+                mobileComposerOpen={mobileComposerOpen}
+                onSetMobileComposerOpen={setMobileComposerOpen}
+                onUploadImage={memosState.uploadImage}
+                onCreateMemo={memosState.createMemo}
+                onUpdateMemo={memosState.updateMemo}
+                onDeleteMemo={memosState.deleteMemo}
+                onConvertMemo={setConvertTarget}
+                onPreviewImage={setPreviewImageUrl}
+                hasAppUpdate={appUpdate.hasUpdate}
+                onOpenSettings={() => setSettingsOpen(true)}
+              />
+            ) : (
+              <ChecklistsPage
+                checklists={checklistsState.checklists}
+                loading={checklistsState.loading}
+                isOffline={auth.isOffline}
+                selectedId={selectedChecklistId}
+                mobileDetailOpen={mobileDetailOpen}
+                mobileCreateListOpen={mobileCreateListOpen}
+                onSetMobileCreateListOpen={setMobileCreateListOpen}
+                mobileAddItemOpen={mobileAddItemOpen}
+                onSetMobileAddItemOpen={setMobileAddItemOpen}
+                onSelectChecklist={(id, openMobile) => {
+                  setSelectedChecklistId(id);
+                  if (openMobile !== undefined) {
+                    setMobileDetailOpen(openMobile);
+                  }
+                }}
+                onCreateChecklist={checklistsState.createChecklist}
+                onRenameChecklist={checklistsState.renameChecklist}
+                onDeleteChecklist={checklistsState.deleteChecklist}
+                onResetChecklist={checklistsState.resetChecklist}
+                onDuplicateChecklist={checklistsState.duplicateChecklist}
+                onAddItem={checklistsState.addItem}
+                onToggleItem={checklistsState.toggleItem}
+                onUpdateItem={checklistsState.updateItem}
+                onDeleteItem={checklistsState.deleteItem}
+                hasAppUpdate={appUpdate.hasUpdate}
+                onOpenSettings={() => setSettingsOpen(true)}
+              />
+            )}
+          </div>
+        )}
       </main>
 
-      {/* Mobile Bottom Tab Bar */}
-      <nav className="mobile-bottom-nav" aria-label="底部导航">
-        <button
-          type="button"
-          className={`mobile-tab-btn ${activeTab === 'memos' ? 'active' : ''}`}
-          onClick={() => setActiveTab('memos')}
-        >
-          <PenLine size={20} />
-          <span>随手记</span>
-        </button>
+      {/* Mobile Minimal Floating Bar: Bottom-Left Pager Dots + Bottom-Right Circular FAB */}
+      {isMobile && (
+        <div className="mobile-floating-bar">
+          <nav
+            ref={pager.dotsRef}
+            className={`mobile-pager-dots ${inMobileChecklistDetail ? 'hidden' : ''}`}
+            aria-label="页面切换"
+            aria-hidden={inMobileChecklistDetail}
+          >
+            <button
+              type="button"
+              className="pager-dot-hit"
+              aria-label="切换到随手记"
+              aria-current={activeTab === 'memos' ? 'page' : undefined}
+              tabIndex={inMobileChecklistDetail ? -1 : 0}
+              onClick={() => {
+                setActiveTab('memos');
+                setMobileDetailOpen(false);
+              }}
+            >
+              <span className="pager-dot pager-dot-0" />
+            </button>
 
-        <button
-          type="button"
-          className={`mobile-tab-btn ${activeTab === 'checklists' ? 'active' : ''}`}
-          onClick={() => {
-            setActiveTab('checklists');
-            setMobileDetailOpen(false);
-          }}
-        >
-          <ListChecks size={20} />
-          <span>清单</span>
-        </button>
-      </nav>
+            <button
+              type="button"
+              className="pager-dot-hit"
+              aria-label="切换到清单"
+              aria-current={activeTab === 'checklists' ? 'page' : undefined}
+              tabIndex={inMobileChecklistDetail ? -1 : 0}
+              onClick={() => {
+                setActiveTab('checklists');
+                setMobileDetailOpen(false);
+              }}
+            >
+              <span className="pager-dot pager-dot-1" />
+            </button>
+          </nav>
+
+          <button
+            type="button"
+            className="mobile-fab-btn"
+            disabled={auth.isOffline}
+            aria-label={
+              activeTab === 'memos'
+                ? '写一条随手记'
+                : inMobileChecklistDetail
+                  ? '添加清单条目'
+                  : '新建清单'
+            }
+            onClick={() => {
+              if (activeTab === 'memos') {
+                setMobileComposerOpen(true);
+              } else if (inMobileChecklistDetail) {
+                setMobileAddItemOpen(true);
+              } else {
+                setMobileCreateListOpen(true);
+              }
+            }}
+          >
+            <Plus size={26} strokeWidth={2.4} />
+          </button>
+        </div>
+      )}
 
       {/* Modals & Toasts */}
       <ConvertModal
