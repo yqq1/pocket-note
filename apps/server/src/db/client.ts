@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS memos (
   content TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'normal' CHECK (status IN ('pinned', 'normal', 'abandoned')),
   pinned_at INTEGER,
+  sort_order INTEGER NOT NULL DEFAULT 0,
   deleted_at INTEGER,
   counted_completed INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL,
@@ -86,6 +87,41 @@ function migrateAndInitStats(db: DatabaseSync): void {
     db.exec(
       'ALTER TABLE memos ADD COLUMN counted_completed INTEGER NOT NULL DEFAULT 0;',
     );
+  }
+  if (!hasColumn(db, 'memos', 'sort_order')) {
+    db.exec(
+      'ALTER TABLE memos ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0;',
+    );
+    // Preserve legacy ordering per status group when backfilling existing databases
+    db.exec('BEGIN');
+    try {
+      const legacyRows = db
+        .prepare(
+          `SELECT id, status
+           FROM memos
+           ORDER BY
+             CASE status WHEN 'pinned' THEN 0 WHEN 'normal' THEN 1 ELSE 2 END ASC,
+             CASE status
+               WHEN 'pinned' THEN COALESCE(pinned_at, created_at)
+               WHEN 'normal' THEN created_at
+               ELSE updated_at
+             END DESC`,
+        )
+        .all() as Array<{ id: string; status: string }>;
+      const counters: Record<string, number> = {};
+      const updateOrder = db.prepare(
+        'UPDATE memos SET sort_order = ? WHERE id = ?',
+      );
+      for (const row of legacyRows) {
+        const nextIdx = counters[row.status] ?? 0;
+        updateOrder.run(nextIdx, row.id);
+        counters[row.status] = nextIdx + 1;
+      }
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
   }
   if (!hasColumn(db, 'checklists', 'completed_counted')) {
     db.exec(

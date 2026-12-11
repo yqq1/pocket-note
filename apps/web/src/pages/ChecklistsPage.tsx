@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   CheckCircle2,
   Copy,
+  GripVertical,
   ListChecks,
   Pencil,
   Plus,
@@ -14,6 +15,8 @@ import {
 } from 'lucide-react';
 import type { Checklist, ChecklistItem } from '@pocket-note/shared';
 import { AnimatedOverlay } from '../components/AnimatedOverlay';
+import { RichText } from '../components/RichText';
+import { useSortableList } from '../hooks/useSortableList';
 
 interface ChecklistsPageProps {
   checklists: Checklist[];
@@ -43,6 +46,9 @@ interface ChecklistsPageProps {
     patch: { title?: string; note?: string },
   ) => Promise<void>;
   onDeleteItem: (checklistId: string, itemId: string) => Promise<void>;
+  onReorderChecklists: (ids: string[]) => Promise<void>;
+  onReorderItems: (checklistId: string, ids: string[]) => Promise<void>;
+  onDragStateChange?: (dragging: boolean) => void;
   hasAppUpdate?: boolean;
   onOpenSettings: () => void;
 }
@@ -67,6 +73,9 @@ export function ChecklistsPage({
   onToggleItem,
   onUpdateItem,
   onDeleteItem,
+  onReorderChecklists,
+  onReorderItems,
+  onDragStateChange,
   hasAppUpdate = false,
   onOpenSettings,
 }: ChecklistsPageProps) {
@@ -93,6 +102,24 @@ export function ChecklistsPage({
 
   const activeChecklist =
     checklists.find((c) => c.id === selectedId) ?? checklists[0] ?? null;
+
+  const listSort = useSortableList({
+    ids: checklists.map((c) => c.id),
+    disabled: isOffline,
+    onReorder: (nextIds) => void onReorderChecklists(nextIds),
+    onDragStateChange,
+  });
+
+  const itemSort = useSortableList({
+    ids: activeChecklist ? activeChecklist.items.map((i) => i.id) : [],
+    disabled: isOffline || editingItemId !== null,
+    onReorder: (nextIds) => {
+      if (activeChecklist) {
+        void onReorderItems(activeChecklist.id, nextIds);
+      }
+    },
+    onDragStateChange,
+  });
 
   useEffect(() => {
     setRenaming(false);
@@ -265,20 +292,41 @@ export function ChecklistsPage({
             <p className="empty-state-title">还没有清单</p>
           </div>
         ) : (
-          <div className="checklist-summary-list">
+          <div className="checklist-summary-list" ref={listSort.containerRef}>
             {checklists.map((cl) => {
               const pct =
                 cl.totalCount > 0
                   ? Math.round((cl.checkedCount / cl.totalCount) * 100)
                   : 0;
               const isSelected = activeChecklist?.id === cl.id;
+              const canDragList = !isOffline && checklists.length > 1;
               return (
-                <button
+                <div
                   key={cl.id}
-                  type="button"
-                  className={`checklist-summary-item ${isSelected ? 'active' : ''}`}
+                  data-sort-id={cl.id}
+                  role="button"
+                  tabIndex={0}
+                  className={`checklist-summary-item ${isSelected ? 'active' : ''} ${canDragList ? 'sortable-card' : ''}`}
+                  {...(canDragList ? listSort.getCardTouchProps(cl.id) : undefined)}
                   onClick={() => onSelectChecklist(cl.id, true)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onSelectChecklist(cl.id, true);
+                    }
+                  }}
                 >
+                  {canDragList && (
+                    <span
+                      className="drag-handle summary-drag-handle"
+                      title="按住拖动排序"
+                      aria-hidden="true"
+                      {...listSort.getHandleMouseProps(cl.id)}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <GripVertical size={13} />
+                    </span>
+                  )}
                   <div className="checklist-summary-top">
                     <span className="checklist-summary-title">{cl.title}</span>
                     <span
@@ -293,7 +341,7 @@ export function ChecklistsPage({
                       style={{ transform: `scaleX(${pct / 100})` }}
                     />
                   </div>
-                </button>
+                </div>
               );
             })}
           </div>
@@ -448,14 +496,30 @@ export function ChecklistsPage({
                     <p className="empty-state-title">清单还是空的</p>
                   </div>
                 ) : (
-                  <div className="checklist-items-list">
+                  <div className="checklist-items-list" ref={itemSort.containerRef}>
                     {activeChecklist.items.map((item) => {
                       const isEditing = editingItemId === item.id;
+                      const canDragItem =
+                        !isOffline && !isEditing && activeChecklist.items.length > 1;
                       return (
                         <div
                           key={item.id}
-                          className={`check-item-row ${item.checked ? 'checked' : ''} ${item.note ? 'has-note' : ''}`}
+                          data-sort-id={item.id}
+                          className={`check-item-row ${item.checked ? 'checked' : ''} ${item.note ? 'has-note' : ''} ${canDragItem ? 'sortable-card' : ''}`}
+                          {...(canDragItem
+                            ? itemSort.getCardTouchProps(item.id)
+                            : undefined)}
                         >
+                          {canDragItem && (
+                            <span
+                              className="drag-handle item-drag-handle"
+                              title="按住拖动排序"
+                              aria-hidden="true"
+                              {...itemSort.getHandleMouseProps(item.id)}
+                            >
+                              <GripVertical size={14} />
+                            </span>
+                          )}
                           <button
                             type="button"
                             className="check-toggle-btn"
@@ -561,11 +625,11 @@ export function ChecklistsPage({
                                 style={{ cursor: isOffline ? 'default' : 'pointer' }}
                               >
                                 <div className="check-item-title">
-                                  {item.title}
+                                  <RichText text={item.title} />
                                 </div>
                                 {item.note && (
                                   <div className="check-item-note">
-                                    {item.note}
+                                    <RichText text={item.note} />
                                   </div>
                                 )}
                               </div>

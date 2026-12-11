@@ -21,20 +21,25 @@ function sortMemos(list: Memo[]): Memo[] {
     const wa = STATUS_WEIGHT[a.status];
     const wb = STATUS_WEIGHT[b.status];
     if (wa !== wb) return wa - wb;
-    const ta =
-      a.status === 'pinned'
-        ? (a.pinnedAt ?? a.createdAt)
-        : a.status === 'normal'
-          ? a.createdAt
-          : a.updatedAt;
-    const tb =
-      b.status === 'pinned'
-        ? (b.pinnedAt ?? b.createdAt)
-        : b.status === 'normal'
-          ? b.createdAt
-          : b.updatedAt;
-    return tb - ta;
+    const sa = typeof a.sortOrder === 'number' ? a.sortOrder : 0;
+    const sb = typeof b.sortOrder === 'number' ? b.sortOrder : 0;
+    if (sa !== sb) return sa - sb;
+    return b.createdAt - a.createdAt;
   });
+}
+
+function getMinSortOrder(list: Memo[], status: MemoStatus): number {
+  let min = 0;
+  let found = false;
+  for (const m of list) {
+    if (m.status !== status) continue;
+    const s = typeof m.sortOrder === 'number' ? m.sortOrder : 0;
+    if (!found || s < min) {
+      min = s;
+      found = true;
+    }
+  }
+  return found ? min - 1 : 0;
 }
 
 export interface PendingUndoMemo {
@@ -144,6 +149,7 @@ export function useMemos({
         content,
         status: 'normal',
         pinnedAt: null,
+        sortOrder: getMinSortOrder(memos, 'normal'),
         createdAt: now,
         updatedAt: now,
         images: uploadedImages.map((img, idx) => ({
@@ -189,6 +195,7 @@ export function useMemos({
           prev.map((m) => {
             if (m.id !== id) return m;
             const nextStatus = patch.status ?? m.status;
+            const statusChanged = nextStatus !== m.status;
             return {
               ...m,
               content: patch.content ?? m.content,
@@ -199,6 +206,9 @@ export function useMemos({
                     ? (m.pinnedAt ?? now)
                     : now
                   : null,
+              sortOrder: statusChanged
+                ? getMinSortOrder(prev, nextStatus)
+                : m.sortOrder,
               updatedAt: now,
             };
           }),
@@ -302,6 +312,37 @@ export function useMemos({
     [api, onChecklistsChanged, onOnline],
   );
 
+  const reorderMemos = useCallback(
+    async (status: MemoStatus, orderedIds: string[]) => {
+      const prevSnapshot = memos;
+      const orderMap = new Map<string, number>();
+      orderedIds.forEach((id, idx) => orderMap.set(id, idx));
+
+      setMemos((prev) => {
+        const next = sortMemos(
+          prev.map((m) => {
+            if (m.status !== status) return m;
+            const nextOrder = orderMap.get(m.id);
+            return nextOrder !== undefined ? { ...m, sortOrder: nextOrder } : m;
+          }),
+        );
+        void writeCachedMemos(next);
+        return next;
+      });
+
+      try {
+        await api.reorderMemos(status, orderedIds);
+        onOnline();
+      } catch (err) {
+        setMemos(prevSnapshot);
+        void writeCachedMemos(prevSnapshot);
+        if (err instanceof ApiError && err.isNetworkError) onOffline();
+        setError(err instanceof Error ? err.message : '保存排序失败');
+      }
+    },
+    [api, memos, onOnline, onOffline],
+  );
+
   useEffect(() => {
     return () => {
       if (undoTimerRef.current !== null) {
@@ -330,5 +371,6 @@ export function useMemos({
     undoDelete,
     dismissUndo,
     convertToChecklist,
+    reorderMemos,
   };
 }

@@ -294,6 +294,86 @@ export function useChecklists({
     [api, checklists, onOnline, onOffline],
   );
 
+  const reorderChecklists = useCallback(
+    async (orderedIds: string[]) => {
+      const snapshot = checklists;
+      const byId = new Map(checklists.map((c) => [c.id, c]));
+      const nextList: Checklist[] = [];
+      for (const id of orderedIds) {
+        const found = byId.get(id);
+        if (found) {
+          nextList.push({ ...found, sortOrder: nextList.length });
+          byId.delete(id);
+        }
+      }
+      for (const rest of checklists) {
+        if (byId.has(rest.id)) {
+          nextList.push({ ...rest, sortOrder: nextList.length });
+        }
+      }
+
+      setChecklists(nextList);
+      void writeCachedChecklists(nextList);
+
+      try {
+        await api.reorderChecklists(orderedIds);
+        onOnline();
+      } catch (err) {
+        setChecklists(snapshot);
+        void writeCachedChecklists(snapshot);
+        if (err instanceof ApiError && err.isNetworkError) onOffline();
+        setError(err instanceof Error ? err.message : '保存清单排序失败');
+      }
+    },
+    [api, checklists, onOnline, onOffline],
+  );
+
+  const reorderItems = useCallback(
+    async (checklistId: string, orderedIds: string[]) => {
+      const snapshot = checklists;
+      setChecklists((prev) => {
+        const next = prev.map((c) => {
+          if (c.id !== checklistId) return c;
+          const byId = new Map(c.items.map((it) => [it.id, it]));
+          const reordered = [];
+          for (const id of orderedIds) {
+            const found = byId.get(id);
+            if (found) {
+              reordered.push({ ...found, sortOrder: reordered.length });
+              byId.delete(id);
+            }
+          }
+          for (const rest of c.items) {
+            if (byId.has(rest.id)) {
+              reordered.push({ ...rest, sortOrder: reordered.length });
+            }
+          }
+          return { ...c, items: reordered };
+        });
+        void writeCachedChecklists(next);
+        return next;
+      });
+
+      try {
+        const res = await api.reorderChecklistItems(checklistId, orderedIds);
+        setChecklists((prev) => {
+          const next = prev.map((c) =>
+            c.id === checklistId ? res.checklist : c,
+          );
+          void writeCachedChecklists(next);
+          return next;
+        });
+        onOnline();
+      } catch (err) {
+        setChecklists(snapshot);
+        void writeCachedChecklists(snapshot);
+        if (err instanceof ApiError && err.isNetworkError) onOffline();
+        setError(err instanceof Error ? err.message : '保存条目排序失败');
+      }
+    },
+    [api, checklists, onOnline, onOffline],
+  );
+
   return {
     checklists,
     loading,
@@ -310,5 +390,7 @@ export function useChecklists({
     toggleItem,
     updateItem,
     deleteItem,
+    reorderChecklists,
+    reorderItems,
   };
 }

@@ -191,17 +191,23 @@ export class ApiClient {
     return this.request(`/api/memos/${id}`, { method: 'DELETE' });
   }
 
-  async restoreMemo(id: string): Promise<Memo> {
-    const res = await this.request<{ item: Memo }>(`/api/memos/${id}/restore`, {
+  restoreMemo(id: string): Promise<Memo> {
+    return this.request<{ item: Memo }>(`/api/memos/${id}/restore`, {
       method: 'POST',
-    });
-    return {
+    }).then((res) => ({
       ...res.item,
       images: res.item.images.map((img) => ({
         ...img,
         url: this.resolveUrl(img.url),
       })),
-    };
+    }));
+  }
+
+  reorderMemos(status: Memo['status'], ids: string[]): Promise<{ ok: boolean }> {
+    return this.request('/api/memos/reorder', {
+      method: 'POST',
+      body: JSON.stringify({ status, ids }),
+    });
   }
 
   convertMemoToChecklist(
@@ -259,6 +265,13 @@ export class ApiClient {
     return this.request(`/api/checklists/${id}`, { method: 'DELETE' });
   }
 
+  reorderChecklists(ids: string[]): Promise<{ ok: boolean }> {
+    return this.request('/api/checklists/reorder', {
+      method: 'POST',
+      body: JSON.stringify({ ids }),
+    });
+  }
+
   async resetChecklist(id: string): Promise<Checklist> {
     const res = await this.request<{ item: Checklist }>(
       `/api/checklists/${id}/reset`,
@@ -302,6 +315,16 @@ export class ApiClient {
   ): Promise<{ ok: boolean; id: string }> {
     return this.request(`/api/checklists/${checklistId}/items/${itemId}`, {
       method: 'DELETE',
+    });
+  }
+
+  reorderChecklistItems(
+    checklistId: string,
+    ids: string[],
+  ): Promise<{ ok: boolean; checklist: Checklist }> {
+    return this.request(`/api/checklists/${checklistId}/items/reorder`, {
+      method: 'POST',
+      body: JSON.stringify({ ids }),
     });
   }
 

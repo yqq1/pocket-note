@@ -51,6 +51,7 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [serverModalOpen, setServerModalOpen] = useState(false);
   const [sseConnected, setSseConnected] = useState(false);
+  const [isDraggingSort, setIsDraggingSort] = useState(false);
 
   const isReady = auth.stage === 'ready';
   const isMobile = useIsMobile();
@@ -69,7 +70,7 @@ export function App() {
   const pager = useMobilePager({
     enabled: isReady && isMobile,
     activeIndex: activePageIndex,
-    disabled: anyOverlayOpen || inMobileChecklistDetail,
+    disabled: anyOverlayOpen || inMobileChecklistDetail || isDraggingSort,
     onChangeIndex: (next) => {
       setActiveTab(next === 0 ? 'memos' : 'checklists');
       if (next === 0) {
@@ -358,6 +359,8 @@ export function App() {
                   onCreateMemo={memosState.createMemo}
                   onUpdateMemo={memosState.updateMemo}
                   onDeleteMemo={memosState.deleteMemo}
+                  onReorderMemos={memosState.reorderMemos}
+                  onDragStateChange={setIsDraggingSort}
                   onConvertMemo={setConvertTarget}
                   onPreviewImage={setPreviewImageUrl}
                   hasAppUpdate={appUpdate.hasUpdate}
@@ -394,6 +397,9 @@ export function App() {
                   onToggleItem={checklistsState.toggleItem}
                   onUpdateItem={checklistsState.updateItem}
                   onDeleteItem={checklistsState.deleteItem}
+                  onReorderChecklists={checklistsState.reorderChecklists}
+                  onReorderItems={checklistsState.reorderItems}
+                  onDragStateChange={setIsDraggingSort}
                   hasAppUpdate={appUpdate.hasUpdate}
                   onOpenSettings={() => setSettingsOpen(true)}
                 />
@@ -417,6 +423,8 @@ export function App() {
                 onCreateMemo={memosState.createMemo}
                 onUpdateMemo={memosState.updateMemo}
                 onDeleteMemo={memosState.deleteMemo}
+                onReorderMemos={memosState.reorderMemos}
+                onDragStateChange={setIsDraggingSort}
                 onConvertMemo={setConvertTarget}
                 onPreviewImage={setPreviewImageUrl}
                 hasAppUpdate={appUpdate.hasUpdate}
@@ -448,6 +456,9 @@ export function App() {
                 onToggleItem={checklistsState.toggleItem}
                 onUpdateItem={checklistsState.updateItem}
                 onDeleteItem={checklistsState.deleteItem}
+                onReorderChecklists={checklistsState.reorderChecklists}
+                onReorderItems={checklistsState.reorderItems}
+                onDragStateChange={setIsDraggingSort}
                 hasAppUpdate={appUpdate.hasUpdate}
                 onOpenSettings={() => setSettingsOpen(true)}
               />

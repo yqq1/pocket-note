@@ -106,6 +106,15 @@ export const updateChecklistItemSchema = z
     { message: '至少需要提供一个要更新的字段' },
   );
 
+export const reorderIdsSchema = z.object({
+  ids: z.array(z.string().min(1)).min(1).max(2000),
+});
+
+export const reorderMemosSchema = z.object({
+  status: z.enum(MEMO_STATUSES),
+  ids: z.array(z.string().min(1)).min(1).max(2000),
+});
+
 export type LoginInput = z.infer<typeof loginSchema>;
 export type CreateMemoInput = z.infer<typeof createMemoSchema>;
 export type UpdateMemoInput = z.infer<typeof updateMemoSchema>;
@@ -116,3 +125,5 @@ export type CreateChecklistInput = z.infer<typeof createChecklistSchema>;
 export type UpdateChecklistInput = z.infer<typeof updateChecklistSchema>;
 export type CreateChecklistItemInput = z.infer<typeof createChecklistItemSchema>;
 export type UpdateChecklistItemInput = z.infer<typeof updateChecklistItemSchema>;
+export type ReorderIdsInput = z.infer<typeof reorderIdsSchema>;
+export type ReorderMemosInput = z.infer<typeof reorderMemosSchema>;

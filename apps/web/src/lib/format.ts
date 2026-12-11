@@ -16,33 +16,50 @@ export function formatRelativeTime(ts: number): string {
   return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
 }
 
-export interface TextSegment {
-  type: 'text' | 'url';
-  value: string;
-}
+export type TextSegment =
+  | { type: 'text'; value: string }
+  | { type: 'link'; label: string; href: string };
 
-const URL_REGEX = /(https?:\/\/[^\s<>"'`\u4e00-\u9fa5]+)/g;
+// Match either [custom label](https://...) or bare https://... URLs
+const LINK_TOKEN_REGEX =
+  /\[([^\]\r\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"'`\u4e00-\u9fa5]+)/g;
 
 export function parseTextWithUrls(text: string): TextSegment[] {
   if (!text) return [];
-  const parts = text.split(URL_REGEX);
   const segments: TextSegment[] = [];
-  for (let i = 0; i < parts.length; i++) {
-    const value = parts[i];
-    if (!value) continue;
-    if (i % 2 === 1) {
+  let lastIndex = 0;
+
+  LINK_TOKEN_REGEX.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = LINK_TOKEN_REGEX.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      segments.push({ type: 'text', value: text.slice(lastIndex, match.index) });
+    }
+
+    const mdLabel = match[1];
+    const mdHref = match[2];
+    const bareUrl = match[3];
+
+    if (mdLabel && mdHref) {
+      const cleanLabel = mdLabel.trim() || '链接';
+      segments.push({ type: 'link', label: cleanLabel, href: mdHref });
+    } else if (bareUrl) {
       // Strip trailing punctuation often attached to URLs in Chinese/English prose
-      const trimmed = value.replace(/[.,;:!?)\]）】》」』]+$/, '');
-      const trail = value.slice(trimmed.length);
+      const trimmed = bareUrl.replace(/[.,;:!?)\]）】》」』]+$/, '');
+      const trail = bareUrl.slice(trimmed.length);
       if (trimmed) {
-        segments.push({ type: 'url', value: trimmed });
+        segments.push({ type: 'link', label: '链接', href: trimmed });
       }
       if (trail) {
         segments.push({ type: 'text', value: trail });
       }
-    } else {
-      segments.push({ type: 'text', value });
     }
+
+    lastIndex = match.index + match[0].length;
+  }
+
+  if (lastIndex < text.length) {
+    segments.push({ type: 'text', value: text.slice(lastIndex) });
   }
   return segments;
 }

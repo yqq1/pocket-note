@@ -13,6 +13,7 @@ import { AnimatedOverlay } from '../components/AnimatedOverlay';
 import { MemoCard } from '../components/MemoCard';
 import { MemoComposer } from '../components/MemoComposer';
 import { useFlipList } from '../hooks/useFlipList';
+import { useSortableList } from '../hooks/useSortableList';
 
 interface MemosPageProps {
   grouped: {
@@ -38,6 +39,8 @@ interface MemosPageProps {
     patch: { content?: string; status?: MemoStatus },
   ) => Promise<void>;
   onDeleteMemo: (memo: Memo) => Promise<void>;
+  onReorderMemos: (status: MemoStatus, ids: string[]) => Promise<void>;
+  onDragStateChange?: (dragging: boolean) => void;
   onConvertMemo: (memo: Memo) => void;
   onPreviewImage: (url: string) => void;
   hasAppUpdate?: boolean;
@@ -58,6 +61,8 @@ export function MemosPage({
   onCreateMemo,
   onUpdateMemo,
   onDeleteMemo,
+  onReorderMemos,
+  onDragStateChange,
   onConvertMemo,
   onPreviewImage,
   hasAppUpdate = false,
@@ -71,14 +76,42 @@ export function MemosPage({
   const totalVisible =
     grouped.pinned.length + grouped.normal.length + grouped.abandoned.length;
   const showAbandonedList = hasQuery || abandonedExpanded;
+  const sortDisabled = isOffline || hasQuery;
 
-  const flipKey = [
-    ...grouped.pinned.map((m) => `p:${getStableKey(m.id)}`),
-    ...grouped.normal.map((m) => `n:${getStableKey(m.id)}`),
-    ...(showAbandonedList
-      ? grouped.abandoned.map((m) => `a:${getStableKey(m.id)}`)
-      : []),
-  ].join('|');
+  const pinnedSort = useSortableList({
+    ids: grouped.pinned.map((m) => m.id),
+    disabled: sortDisabled,
+    onReorder: (nextIds) => void onReorderMemos('pinned', nextIds),
+    onDragStateChange,
+  });
+
+  const normalSort = useSortableList({
+    ids: grouped.normal.map((m) => m.id),
+    disabled: sortDisabled,
+    onReorder: (nextIds) => void onReorderMemos('normal', nextIds),
+    onDragStateChange,
+  });
+
+  const abandonedSort = useSortableList({
+    ids: grouped.abandoned.map((m) => m.id),
+    disabled: sortDisabled,
+    onReorder: (nextIds) => void onReorderMemos('abandoned', nextIds),
+    onDragStateChange,
+  });
+
+  const isAnyDragging = Boolean(
+    pinnedSort.draggingId || normalSort.draggingId || abandonedSort.draggingId,
+  );
+
+  const flipKey = isAnyDragging
+    ? 'dragging'
+    : [
+        ...grouped.pinned.map((m) => `p:${getStableKey(m.id)}`),
+        ...grouped.normal.map((m) => `n:${getStableKey(m.id)}`),
+        ...(showAbandonedList
+          ? grouped.abandoned.map((m) => `a:${getStableKey(m.id)}`)
+          : []),
+      ].join('|');
 
   useFlipList(feedRef, flipKey);
 
@@ -209,13 +242,18 @@ export function MemosPage({
                   <Pin size={12} />
                   <span>置顶</span>
                 </div>
-                <div className="memo-list">
+                <div className="memo-list" ref={pinnedSort.containerRef}>
                   {grouped.pinned.map((memo) => {
                     const skey = getStableKey(memo.id);
+                    const canDrag = !sortDisabled && grouped.pinned.length > 1;
                     return (
                       <MemoCard
                         key={skey}
                         flipId={skey}
+                        sortId={memo.id}
+                        canDrag={canDrag}
+                        dragTouchProps={pinnedSort.getCardTouchProps(memo.id)}
+                        dragHandleProps={pinnedSort.getHandleMouseProps(memo.id)}
                         memo={memo}
                         disabled={isOffline}
                         onUpdate={onUpdateMemo}
@@ -234,13 +272,18 @@ export function MemosPage({
                 {grouped.pinned.length > 0 && (
                   <div className="section-label">最近</div>
                 )}
-                <div className="memo-list">
+                <div className="memo-list" ref={normalSort.containerRef}>
                   {grouped.normal.map((memo) => {
                     const skey = getStableKey(memo.id);
+                    const canDrag = !sortDisabled && grouped.normal.length > 1;
                     return (
                       <MemoCard
                         key={skey}
                         flipId={skey}
+                        sortId={memo.id}
+                        canDrag={canDrag}
+                        dragTouchProps={normalSort.getCardTouchProps(memo.id)}
+                        dragHandleProps={normalSort.getHandleMouseProps(memo.id)}
                         memo={memo}
                         disabled={isOffline}
                         onUpdate={onUpdateMemo}
@@ -276,13 +319,23 @@ export function MemosPage({
                   aria-hidden={!showAbandonedList}
                 >
                   <div className="abandoned-collapse-inner">
-                    <div className="memo-list">
+                    <div className="memo-list" ref={abandonedSort.containerRef}>
                       {grouped.abandoned.map((memo) => {
                         const skey = getStableKey(memo.id);
+                        const canDrag =
+                          !sortDisabled && grouped.abandoned.length > 1;
                         return (
                           <MemoCard
                             key={skey}
                             flipId={skey}
+                            sortId={memo.id}
+                            canDrag={canDrag}
+                            dragTouchProps={abandonedSort.getCardTouchProps(
+                              memo.id,
+                            )}
+                            dragHandleProps={abandonedSort.getHandleMouseProps(
+                              memo.id,
+                            )}
                             memo={memo}
                             disabled={isOffline}
                             onUpdate={onUpdateMemo}

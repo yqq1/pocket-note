@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type HTMLAttributes } from 'react';
 import {
   ArchiveX,
   Check,
+  GripVertical,
   ListPlus,
   Pencil,
   Pin,
@@ -10,11 +11,16 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { Memo, MemoStatus } from '@pocket-note/shared';
-import { formatRelativeTime, parseTextWithUrls } from '../lib/format';
+import { formatRelativeTime } from '../lib/format';
+import { RichText } from './RichText';
 
 interface MemoCardProps {
   memo: Memo;
   flipId: string;
+  sortId?: string;
+  canDrag?: boolean;
+  dragTouchProps?: HTMLAttributes<HTMLElement>;
+  dragHandleProps?: HTMLAttributes<HTMLElement>;
   disabled: boolean;
   onUpdate: (
     id: string,
@@ -28,6 +34,10 @@ interface MemoCardProps {
 export function MemoCard({
   memo,
   flipId,
+  sortId,
+  canDrag = false,
+  dragTouchProps,
+  dragHandleProps,
   disabled,
   onUpdate,
   onDelete,
@@ -42,7 +52,6 @@ export function MemoCard({
 
   const isPinned = memo.status === 'pinned';
   const isAbandoned = memo.status === 'abandoned';
-  const segments = parseTextWithUrls(memo.content);
 
   const triggerSoftDelete = () => {
     if (disabled || exiting || deleteCommitRef.current) return;
@@ -70,7 +79,9 @@ export function MemoCard({
   return (
     <article
       data-flip-id={flipId}
-      className={`memo-row ${isPinned ? 'pinned' : ''} ${isAbandoned ? 'abandoned' : ''} ${exiting ? 'exiting' : ''}`}
+      data-sort-id={sortId}
+      className={`memo-row ${isPinned ? 'pinned' : ''} ${isAbandoned ? 'abandoned' : ''} ${exiting ? 'exiting' : ''} ${canDrag && !editing ? 'sortable-card' : ''}`}
+      {...(!editing && canDrag ? dragTouchProps : undefined)}
       onTransitionEnd={(e) => {
         if (
           exiting &&
@@ -83,6 +94,16 @@ export function MemoCard({
         }
       }}
     >
+      {canDrag && !editing && (
+        <span
+          className="drag-handle memo-drag-handle"
+          title="按住拖动排序"
+          aria-hidden="true"
+          {...dragHandleProps}
+        >
+          <GripVertical size={14} />
+        </span>
+      )}
       {editing ? (
         <div className="memo-edit-box">
           <textarea
@@ -125,20 +146,7 @@ export function MemoCard({
         <>
           {memo.content && (
             <p className="memo-content">
-              {segments.map((seg, idx) =>
-                seg.type === 'url' ? (
-                  <a
-                    key={idx}
-                    href={seg.value}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {seg.value}
-                  </a>
-                ) : (
-                  <span key={idx}>{seg.value}</span>
-                ),
-              )}
+              <RichText text={memo.content} />
             </p>
           )}
 

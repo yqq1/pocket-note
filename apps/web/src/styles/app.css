@@ -692,6 +692,7 @@ a:hover {
 .memo-list {
   display: flex;
   flex-direction: column;
+  gap: 10px;
 }
 
 .abandoned-chevron {
@@ -734,30 +735,29 @@ a:hover {
   padding: 14px 16px;
   margin: 0;
   border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--shadow-card);
   position: relative;
   animation: memo-enter var(--duration-base) var(--ease-enter);
   transition: background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out),
     opacity var(--duration-base) var(--ease-out);
 }
 
-.memo-row::after {
-  content: '';
-  position: absolute;
-  left: 16px;
-  right: 16px;
-  bottom: 0;
-  height: 1px;
-  background: var(--border-hairline);
-}
-
-.memo-row:last-child::after,
-.memo-row.pinned::after,
-.memo-row:hover::after {
-  opacity: 0;
-}
-
-.memo-row:hover {
+[data-theme='dark'] .memo-row {
   background: var(--bg-surface);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .memo-row:hover {
+    border-color: var(--border-strong);
+  }
+
+  .memo-row.pinned:hover {
+    background: var(--pinned-bg-hover);
+  }
 }
 
 @keyframes view-enter {
@@ -815,11 +815,7 @@ a:hover {
 .memo-row.pinned {
   background: var(--pinned-bg);
   border: 1px solid var(--accent-border);
-  margin-bottom: 8px;
-}
-
-.memo-row.pinned:hover {
-  background: var(--pinned-bg-hover);
+  box-shadow: none;
 }
 
 .memo-content {
@@ -841,8 +837,10 @@ a:hover {
   transition: opacity var(--duration-fast) var(--ease-out);
 }
 
-.memo-row.abandoned:hover .memo-images {
-  opacity: 0.95;
+@media (hover: hover) and (pointer: fine) {
+  .memo-row.abandoned:hover .memo-images {
+    opacity: 0.95;
+  }
 }
 
 .memo-images {
@@ -896,9 +894,11 @@ a:hover {
   transition: opacity var(--duration-fast) var(--ease-out);
 }
 
-.memo-row:hover .memo-actions,
-.memo-row:focus-within .memo-actions {
-  opacity: 1;
+@media (hover: hover) and (pointer: fine) {
+  .memo-row:hover .memo-actions,
+  .memo-row:focus-within .memo-actions {
+    opacity: 1;
+  }
 }
 
 .memo-edit-box {
@@ -943,13 +943,20 @@ a:hover {
   color: var(--text-secondary);
 }
 
-.abandoned-section .memo-row {
-  margin: 0;
-  padding: 12px 4px;
+.abandoned-section .memo-list {
+  margin-top: 8px;
+  gap: 8px;
 }
 
-.abandoned-section .memo-row:hover {
-  background: transparent;
+.abandoned-section .memo-row {
+  margin: 0;
+  padding: 12px 14px;
+  background: var(--bg-canvas);
+  box-shadow: none;
+}
+
+[data-theme='dark'] .abandoned-section .memo-row {
+  background: var(--bg-canvas);
 }
 
 /* Empty state */
@@ -1027,7 +1034,7 @@ a:hover {
 .checklist-summary-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .checklist-summary-item {
@@ -1036,13 +1043,23 @@ a:hover {
   text-align: left;
   padding: 12px 14px;
   border-radius: var(--radius-md);
-  background: transparent;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+  cursor: pointer;
   transition: background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
     transform var(--duration-press) var(--ease-spring-pop);
 }
 
-.checklist-summary-item:hover {
+[data-theme='dark'] .checklist-summary-item {
   background: var(--bg-surface);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .checklist-summary-item:hover {
+    background: var(--bg-hover);
+    border-color: var(--border-strong);
+  }
 }
 
 .checklist-summary-item:active {
@@ -1051,6 +1068,11 @@ a:hover {
 
 .checklist-summary-item.active {
   background: var(--bg-surface);
+  border-color: var(--accent-border);
+}
+
+[data-theme='dark'] .checklist-summary-item.active {
+  background: var(--bg-elevated);
 }
 
 .checklist-summary-item.active::before {
@@ -1259,9 +1281,10 @@ a:hover {
 }
 
 .checklist-items-list {
-  margin-top: 20px;
+  margin-top: 18px;
   display: flex;
   flex-direction: column;
+  gap: 8px;
 }
 
 .check-item-row {
@@ -1269,33 +1292,29 @@ a:hover {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 8px;
-  margin: 0 -8px;
-  border-radius: var(--radius-md);
-  transition: background-color var(--duration-fast) var(--ease-out);
+  padding: 11px 12px;
+  margin: 0;
+  border-radius: 11px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--shadow-card);
+  transition: background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
 }
 
-.check-item-row::after {
-  content: '';
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 0;
-  height: 1px;
-  background: var(--border-hairline);
-}
-
-.check-item-row:last-child::after,
-.check-item-row:hover::after {
-  opacity: 0;
+[data-theme='dark'] .check-item-row {
+  background: var(--bg-surface);
 }
 
 .check-item-row.has-note {
   align-items: flex-start;
 }
 
-.check-item-row:hover {
-  background: var(--bg-surface);
+@media (hover: hover) and (pointer: fine) {
+  .check-item-row:hover {
+    border-color: var(--border-strong);
+  }
 }
 
 .check-toggle-btn {
@@ -1384,7 +1403,7 @@ a:hover {
 }
 
 .check-item-note {
-  margin-top: 3px;
+  margin-top: 5px;
   font-size: 13px;
   color: var(--text-secondary);
   line-height: 1.45;
@@ -1774,7 +1793,7 @@ a:hover {
   }
 
   .memos-scroll {
-    padding: calc(12px + var(--safe-top)) 16px calc(104px + var(--safe-bottom));
+    padding: calc(12px + var(--safe-top)) 16px calc(112px + var(--safe-bottom));
   }
 
   .page-topbar {
@@ -1806,20 +1825,14 @@ a:hover {
   }
 
   .memo-row {
-    padding: 14px 12px;
-  }
-
-  .memo-row::after {
-    left: 0;
-    right: 0;
+    padding: 13px 14px;
   }
 
   .memo-row.pinned {
-    padding: 14px 14px;
+    padding: 13px 14px;
   }
 
   .checklist-summary-item {
-    background: var(--bg-surface);
     padding: 14px 16px;
   }
 
@@ -1861,9 +1874,19 @@ a:hover {
     display: inline-flex;
     align-items: center;
     gap: 2px;
+    padding: 0 8px;
+    border-radius: var(--radius-full);
+    background: rgba(250, 249, 246, 0.86);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid var(--border-hairline);
     pointer-events: auto;
     transition: opacity 180ms var(--ease-out),
       transform 220ms var(--ease-enter);
+  }
+
+  [data-theme='dark'] .mobile-pager-dots {
+    background: rgba(22, 22, 20, 0.84);
   }
 
   .mobile-pager-dots.hidden {
@@ -2201,6 +2224,114 @@ a:hover {
   animation: spin 900ms linear infinite;
 }
 
+/* ==================== Inline Link Chips ==================== */
+
+.link-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  margin: 0 2px;
+  border-radius: var(--radius-full);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: #0b5b55;
+  font-size: 0.88em;
+  font-weight: 500;
+  line-height: 1.45;
+  text-decoration: none;
+  vertical-align: baseline;
+  max-width: 100%;
+  transition: background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+[data-theme='dark'] .link-chip {
+  color: var(--accent-text);
+}
+
+.link-chip-icon {
+  flex-shrink: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .link-chip:hover {
+    background: var(--pinned-bg-hover);
+    border-color: var(--accent-text);
+    text-decoration: none;
+  }
+}
+
+/* ==================== Drag-to-Reorder Handle & Lift State ==================== */
+
+body.is-sorting-drag {
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grabbing;
+}
+
+.drag-handle {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sortable-card {
+    padding-left: 28px;
+  }
+
+  .check-item-row.sortable-card {
+    padding-left: 26px;
+  }
+
+  .checklist-summary-item.sortable-card {
+    padding-left: 26px;
+  }
+
+  .drag-handle {
+    position: absolute;
+    left: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 18px;
+    height: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    color: var(--text-muted);
+    opacity: 0;
+    cursor: grab;
+    transition: opacity var(--duration-fast) var(--ease-out),
+      color var(--duration-fast) var(--ease-out);
+  }
+
+  .sortable-card:hover > .drag-handle,
+  .sortable-card:focus-within > .drag-handle {
+    opacity: 0.55;
+  }
+
+  .drag-handle:hover {
+    opacity: 1 !important;
+    color: var(--text-primary);
+  }
+
+  .drag-handle:active {
+    cursor: grabbing;
+  }
+}
+
+.is-sorting-sibling {
+  transition: transform 220ms var(--ease-enter);
+  will-change: transform;
+}
+
+.is-dragging-card {
+  border-color: var(--accent-border) !important;
+  box-shadow: var(--shadow-float) !important;
+  cursor: grabbing;
+  will-change: transform;
+}
+
 /* Recipe #5: True prefers-reduced-motion — strip movement/scale/loops, keep gentle opacity fade */
 @media (prefers-reduced-motion: reduce) {
   .memo-row,
@@ -2255,7 +2386,8 @@ a:hover {
   .mobile-pager-track,
   .pager-dot,
   .pager-dot::after,
-  .abandoned-chevron {
+  .abandoned-chevron,
+  .is-sorting-sibling {
     transition: none;
   }
 

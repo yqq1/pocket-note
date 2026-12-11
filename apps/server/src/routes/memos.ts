@@ -6,6 +6,7 @@ import {
   createMemoSchema,
   HEADER_DEVICE_ID,
   MAX_ITEM_TITLE_LENGTH,
+  reorderMemosSchema,
   updateMemoSchema,
   type Memo,
   type MemoImage,
@@ -25,6 +26,7 @@ interface MemoRow {
   content: string;
   status: MemoStatus;
   pinned_at: number | null;
+  sort_order: number;
   deleted_at: number | null;
   created_at: number;
   updated_at: number;
@@ -88,6 +90,7 @@ function hydrateMemos(
     content: row.content,
     status: row.status,
     pinnedAt: row.pinned_at,
+    sortOrder: row.sort_order,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     images: grouped.get(row.id) ?? [],
@@ -101,12 +104,21 @@ function getMemoById(
 ): Memo | null {
   const row = db
     .prepare(
-      `SELECT id, content, status, pinned_at, deleted_at, created_at, updated_at
+      `SELECT id, content, status, pinned_at, sort_order, deleted_at, created_at, updated_at
        FROM memos WHERE id = ? AND deleted_at IS NULL`,
     )
     .get(id) as MemoRow | undefined;
   if (!row) return null;
   return hydrateMemos(db, [row], tokenSecret)[0] ?? null;
+}
+
+function getNextTopSortOrder(db: DatabaseSync, status: MemoStatus): number {
+  const row = db
+    .prepare(
+      'SELECT MIN(sort_order) AS min_order FROM memos WHERE deleted_at IS NULL AND status = ?',
+    )
+    .get(status) as { min_order: number | null };
+  return row.min_order === null ? 0 : row.min_order - 1;
 }
 
 export function createMemoRoutes(
@@ -126,18 +138,15 @@ export function createMemoRoutes(
           WHEN 'normal' THEN 1
           ELSE 2
         END ASC,
-        CASE status
-          WHEN 'pinned' THEN pinned_at
-          WHEN 'normal' THEN created_at
-          ELSE updated_at
-        END DESC
+        sort_order ASC,
+        created_at DESC
     `;
 
     if (q) {
       const pattern = `%${escapeLike(q)}%`;
       rows = deps.db
         .prepare(
-          `SELECT id, content, status, pinned_at, deleted_at, created_at, updated_at
+          `SELECT id, content, status, pinned_at, sort_order, deleted_at, created_at, updated_at
            FROM memos
            WHERE deleted_at IS NULL AND content LIKE ? ESCAPE '\\'
            ${orderClause}`,
@@ -146,7 +155,7 @@ export function createMemoRoutes(
     } else {
       rows = deps.db
         .prepare(
-          `SELECT id, content, status, pinned_at, deleted_at, created_at, updated_at
+          `SELECT id, content, status, pinned_at, sort_order, deleted_at, created_at, updated_at
            FROM memos
            WHERE deleted_at IS NULL
            ${orderClause}`,
@@ -191,12 +200,13 @@ export function createMemoRoutes(
 
     deps.db.exec('BEGIN');
     try {
+      const sortOrder = getNextTopSortOrder(deps.db, status);
       deps.db
         .prepare(
-          `INSERT INTO memos (id, content, status, pinned_at, deleted_at, created_at, updated_at)
-           VALUES (?, ?, ?, ?, NULL, ?, ?)`,
+          `INSERT INTO memos (id, content, status, pinned_at, sort_order, deleted_at, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, NULL, ?, ?)`,
         )
-        .run(id, parsed.data.content, status, pinnedAt, now, now);
+        .run(id, parsed.data.content, status, pinnedAt, sortOrder, now, now);
 
       const attachStmt = deps.db.prepare(
         'UPDATE memo_images SET memo_id = ?, sort_order = ? WHERE id = ?',
@@ -217,11 +227,65 @@ export function createMemoRoutes(
     return c.json({ item: memo }, 201);
   });
 
+  router.post('/reorder', async (c) => {
+    const body = await c.req.json().catch(() => null);
+    const parsed = reorderMemosSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json(
+        { error: parsed.error.issues[0]?.message ?? '参数无效', code: 'BAD_REQUEST' },
+        400,
+      );
+    }
+
+    const { status } = parsed.data;
+    const orderedIds = [...new Set(parsed.data.ids)];
+
+    deps.db.exec('BEGIN');
+    try {
+      const currentRows = deps.db
+        .prepare(
+          `SELECT id FROM memos
+           WHERE deleted_at IS NULL AND status = ?
+           ORDER BY sort_order ASC, created_at DESC`,
+        )
+        .all(status) as Array<{ id: string }>;
+      const validSet = new Set(currentRows.map((r) => r.id));
+
+      const finalIds: string[] = [];
+      for (const id of orderedIds) {
+        if (validSet.has(id)) {
+          finalIds.push(id);
+          validSet.delete(id);
+        }
+      }
+      for (const row of currentRows) {
+        if (validSet.has(row.id)) {
+          finalIds.push(row.id);
+        }
+      }
+
+      const stmt = deps.db.prepare(
+        'UPDATE memos SET sort_order = ? WHERE id = ? AND status = ? AND deleted_at IS NULL',
+      );
+      finalIds.forEach((memoId, idx) => {
+        stmt.run(idx, memoId, status);
+      });
+
+      deps.db.exec('COMMIT');
+    } catch (err) {
+      deps.db.exec('ROLLBACK');
+      throw err;
+    }
+
+    deps.sse.broadcast('memos:changed', c.req.header(HEADER_DEVICE_ID) ?? null);
+    return c.json({ ok: true });
+  });
+
   router.patch('/:id', async (c) => {
     const id = c.req.param('id');
     const existing = deps.db
       .prepare(
-        `SELECT id, content, status, pinned_at, deleted_at, created_at, updated_at
+        `SELECT id, content, status, pinned_at, sort_order, deleted_at, created_at, updated_at
          FROM memos WHERE id = ? AND deleted_at IS NULL`,
       )
       .get(id) as MemoRow | undefined;
@@ -287,13 +351,17 @@ export function createMemoRoutes(
 
     deps.db.exec('BEGIN');
     try {
+      const nextSortOrder =
+        nextStatus !== existing.status
+          ? getNextTopSortOrder(deps.db, nextStatus)
+          : existing.sort_order;
       deps.db
         .prepare(
           `UPDATE memos
-           SET content = ?, status = ?, pinned_at = ?, updated_at = ?
+           SET content = ?, status = ?, pinned_at = ?, sort_order = ?, updated_at = ?
            WHERE id = ?`,
         )
-        .run(nextContent, nextStatus, nextPinnedAt, now, id);
+        .run(nextContent, nextStatus, nextPinnedAt, nextSortOrder, now, id);
 
       if (parsed.data.imageIds !== undefined) {
         const nextSet = new Set(nextImageIds);

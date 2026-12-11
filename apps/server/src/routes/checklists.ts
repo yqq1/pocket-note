@@ -5,6 +5,7 @@ import {
   createChecklistItemSchema,
   createChecklistSchema,
   HEADER_DEVICE_ID,
+  reorderIdsSchema,
   updateChecklistItemSchema,
   updateChecklistSchema,
   type Checklist,
@@ -140,6 +141,55 @@ export function createChecklistRoutes(
     const created = getChecklistById(deps.db, id)!;
     deps.sse.broadcast('checklists:changed', c.req.header(HEADER_DEVICE_ID) ?? null);
     return c.json({ item: created }, 201);
+  });
+
+  router.post('/reorder', async (c) => {
+    const body = await c.req.json().catch(() => null);
+    const parsed = reorderIdsSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json(
+        { error: parsed.error.issues[0]?.message ?? '参数无效', code: 'BAD_REQUEST' },
+        400,
+      );
+    }
+
+    const orderedIds = [...new Set(parsed.data.ids)];
+    deps.db.exec('BEGIN');
+    try {
+      const currentRows = deps.db
+        .prepare(
+          'SELECT id FROM checklists ORDER BY sort_order ASC, created_at DESC',
+        )
+        .all() as Array<{ id: string }>;
+      const validSet = new Set(currentRows.map((r) => r.id));
+
+      const finalIds: string[] = [];
+      for (const id of orderedIds) {
+        if (validSet.has(id)) {
+          finalIds.push(id);
+          validSet.delete(id);
+        }
+      }
+      for (const row of currentRows) {
+        if (validSet.has(row.id)) {
+          finalIds.push(row.id);
+        }
+      }
+
+      const stmt = deps.db.prepare(
+        'UPDATE checklists SET sort_order = ? WHERE id = ?',
+      );
+      finalIds.forEach((checklistId, idx) => {
+        stmt.run(idx, checklistId);
+      });
+      deps.db.exec('COMMIT');
+    } catch (err) {
+      deps.db.exec('ROLLBACK');
+      throw err;
+    }
+
+    deps.sse.broadcast('checklists:changed', c.req.header(HEADER_DEVICE_ID) ?? null);
+    return c.json({ ok: true });
   });
 
   router.patch('/:id', async (c) => {
@@ -327,6 +377,68 @@ export function createChecklistRoutes(
     const item = updated.items.find((i) => i.id === itemId)!;
     deps.sse.broadcast('checklists:changed', c.req.header(HEADER_DEVICE_ID) ?? null);
     return c.json({ item, checklist: updated }, 201);
+  });
+
+  router.post('/:id/items/reorder', async (c) => {
+    const checklistId = c.req.param('id');
+    const exists = deps.db
+      .prepare('SELECT id FROM checklists WHERE id = ?')
+      .get(checklistId);
+    if (!exists) {
+      return c.json({ error: '清单不存在', code: 'NOT_FOUND' }, 404);
+    }
+
+    const body = await c.req.json().catch(() => null);
+    const parsed = reorderIdsSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json(
+        { error: parsed.error.issues[0]?.message ?? '参数无效', code: 'BAD_REQUEST' },
+        400,
+      );
+    }
+
+    const orderedIds = [...new Set(parsed.data.ids)];
+    const now = Date.now();
+    deps.db.exec('BEGIN');
+    try {
+      const currentRows = deps.db
+        .prepare(
+          'SELECT id FROM checklist_items WHERE checklist_id = ? ORDER BY sort_order ASC, created_at ASC',
+        )
+        .all(checklistId) as Array<{ id: string }>;
+      const validSet = new Set(currentRows.map((r) => r.id));
+
+      const finalIds: string[] = [];
+      for (const id of orderedIds) {
+        if (validSet.has(id)) {
+          finalIds.push(id);
+          validSet.delete(id);
+        }
+      }
+      for (const row of currentRows) {
+        if (validSet.has(row.id)) {
+          finalIds.push(row.id);
+        }
+      }
+
+      const stmt = deps.db.prepare(
+        'UPDATE checklist_items SET sort_order = ? WHERE id = ? AND checklist_id = ?',
+      );
+      finalIds.forEach((itemId, idx) => {
+        stmt.run(idx, itemId, checklistId);
+      });
+      deps.db
+        .prepare('UPDATE checklists SET updated_at = ? WHERE id = ?')
+        .run(now, checklistId);
+      deps.db.exec('COMMIT');
+    } catch (err) {
+      deps.db.exec('ROLLBACK');
+      throw err;
+    }
+
+    const updated = getChecklistById(deps.db, checklistId)!;
+    deps.sse.broadcast('checklists:changed', c.req.header(HEADER_DEVICE_ID) ?? null);
+    return c.json({ ok: true, checklist: updated });
   });
 
   router.patch('/:id/items/:itemId', async (c) => {

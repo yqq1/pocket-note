@@ -15,6 +15,7 @@ export interface Memo {
   content: string;
   status: MemoStatus;
   pinnedAt: number | null;
+  sortOrder: number;
   createdAt: number;
   updatedAt: number;
   images: MemoImage[];
