@@ -7,6 +7,7 @@ import {
   Server,
   X,
 } from 'lucide-react';
+import type { AppStats } from '@pocket-note/shared';
 import type { AppUpdateState } from '../hooks/useAppUpdate';
 import type { ThemeMode } from '../lib/storage';
 import { formatRelativeTime } from '../lib/format';
@@ -19,11 +20,38 @@ interface SettingsModalProps {
   isOffline: boolean;
   sseConnected: boolean;
   cacheUpdatedAt: number | null;
+  stats: AppStats | null;
+  statsLoading: boolean;
   appUpdate?: AppUpdateState;
   onChangeTheme: (mode: ThemeMode) => void;
   onChangeServer: () => void;
   onLogout: () => void;
   onClose: () => void;
+}
+
+function formatStartedDate(ts: number): string {
+  const d = new Date(ts);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function calcCompanionDays(startedAt: number): number {
+  const start = new Date(startedAt);
+  const startDay = new Date(
+    start.getFullYear(),
+    start.getMonth(),
+    start.getDate(),
+  ).getTime();
+  const now = new Date();
+  const today = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+  ).getTime();
+  const diffDays = Math.floor((today - startDay) / 86_400_000);
+  return Math.max(1, diffDays + 1);
 }
 
 function formatBundleSize(bytes: number): string {
@@ -40,6 +68,8 @@ export function SettingsModal({
   isOffline,
   sseConnected,
   cacheUpdatedAt,
+  stats,
+  statsLoading,
   appUpdate,
   onChangeTheme,
   onChangeServer,
@@ -69,6 +99,45 @@ export function SettingsModal({
           >
             <X size={18} />
           </button>
+        </div>
+
+        <div className="settings-group">
+          <span className="field-label">使用足迹</span>
+          <div className="stats-card">
+            <div className="stats-companion tabular">
+              {stats
+                ? `始于 ${formatStartedDate(stats.startedAt)} · 已陪伴 ${calcCompanionDays(stats.startedAt)} 天`
+                : statsLoading
+                  ? '正在同步使用足迹...'
+                  : '暂无离线缓存数据'}
+            </div>
+            <div className="stats-grid">
+              <div className="stats-cell">
+                <span className="stats-value tabular">
+                  {stats ? stats.memosCreated : '—'}
+                </span>
+                <span className="stats-label">随手记记录</span>
+              </div>
+              <div className="stats-cell">
+                <span className="stats-value tabular">
+                  {stats ? stats.memosCompleted : '—'}
+                </span>
+                <span className="stats-label">随手记完成</span>
+              </div>
+              <div className="stats-cell">
+                <span className="stats-value tabular">
+                  {stats ? stats.checklistItemsChecked : '—'}
+                </span>
+                <span className="stats-label">清单确认</span>
+              </div>
+              <div className="stats-cell">
+                <span className="stats-value tabular">
+                  {stats ? stats.checklistsCompleted : '—'}
+                </span>
+                <span className="stats-label">清单全完成</span>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div className="settings-group">

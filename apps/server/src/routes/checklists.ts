@@ -12,6 +12,10 @@ import {
 } from '@pocket-note/shared';
 import type { AppVariables } from '../middleware/auth.js';
 import type { SseBroker } from '../services/sse.js';
+import {
+  adjustChecklistItemsChecked,
+  syncChecklistCompletion,
+} from '../services/stats.js';
 
 interface ChecklistRow {
   id: string;
@@ -203,7 +207,9 @@ export function createChecklistRoutes(
         )
         .run(now, id);
       deps.db
-        .prepare('UPDATE checklists SET updated_at = ? WHERE id = ?')
+        .prepare(
+          'UPDATE checklists SET completed_counted = 0, updated_at = ? WHERE id = ?',
+        )
         .run(now, id);
       deps.db.exec('COMMIT');
     } catch (err) {
@@ -348,6 +354,13 @@ export function createChecklistRoutes(
     }
 
     const now = Date.now();
+    const nextChecked =
+      parsed.data.checked !== undefined
+        ? parsed.data.checked
+          ? 1
+          : 0
+        : existing.checked;
+
     deps.db.exec('BEGIN');
     try {
       deps.db
@@ -359,11 +372,7 @@ export function createChecklistRoutes(
         .run(
           parsed.data.title ?? existing.title,
           parsed.data.note ?? existing.note,
-          parsed.data.checked !== undefined
-            ? parsed.data.checked
-              ? 1
-              : 0
-            : existing.checked,
+          nextChecked,
           parsed.data.sortOrder ?? existing.sort_order,
           now,
           itemId,
@@ -372,6 +381,11 @@ export function createChecklistRoutes(
       deps.db
         .prepare('UPDATE checklists SET updated_at = ? WHERE id = ?')
         .run(now, checklistId);
+
+      if (existing.checked !== nextChecked) {
+        adjustChecklistItemsChecked(deps.db, nextChecked === 1 ? 1 : -1);
+        syncChecklistCompletion(deps.db, checklistId, { allowRevert: true });
+      }
       deps.db.exec('COMMIT');
     } catch (err) {
       deps.db.exec('ROLLBACK');
@@ -388,16 +402,25 @@ export function createChecklistRoutes(
     const checklistId = c.req.param('id');
     const itemId = c.req.param('itemId');
 
-    const res = deps.db
-      .prepare('DELETE FROM checklist_items WHERE id = ? AND checklist_id = ?')
-      .run(itemId, checklistId);
-    if (res.changes === 0) {
-      return c.json({ error: '清单条目不存在', code: 'NOT_FOUND' }, 404);
-    }
+    deps.db.exec('BEGIN');
+    try {
+      const res = deps.db
+        .prepare('DELETE FROM checklist_items WHERE id = ? AND checklist_id = ?')
+        .run(itemId, checklistId);
+      if (res.changes === 0) {
+        deps.db.exec('ROLLBACK');
+        return c.json({ error: '清单条目不存在', code: 'NOT_FOUND' }, 404);
+      }
 
-    deps.db
-      .prepare('UPDATE checklists SET updated_at = ? WHERE id = ?')
-      .run(Date.now(), checklistId);
+      deps.db
+        .prepare('UPDATE checklists SET updated_at = ? WHERE id = ?')
+        .run(Date.now(), checklistId);
+      syncChecklistCompletion(deps.db, checklistId, { allowRevert: false });
+      deps.db.exec('COMMIT');
+    } catch (err) {
+      deps.db.exec('ROLLBACK');
+      throw err;
+    }
 
     deps.sse.broadcast('checklists:changed', c.req.header(HEADER_DEVICE_ID) ?? null);
     return c.json({ ok: true, id: itemId });

@@ -13,6 +13,11 @@ import {
 } from '@pocket-note/shared';
 import type { AppVariables } from '../middleware/auth.js';
 import type { SseBroker } from '../services/sse.js';
+import {
+  recordMemoCompleted,
+  recordMemoCreated,
+  revertMemoCompleted,
+} from '../services/stats.js';
 import { signImageUrl } from '../services/token.js';
 
 interface MemoRow {
@@ -200,6 +205,7 @@ export function createMemoRoutes(
         attachStmt.run(id, idx, imgId);
       });
 
+      recordMemoCreated(deps.db);
       deps.db.exec('COMMIT');
     } catch (err) {
       deps.db.exec('ROLLBACK');
@@ -321,14 +327,34 @@ export function createMemoRoutes(
   router.delete('/:id', (c) => {
     const id = c.req.param('id');
     const now = Date.now();
-    const res = deps.db
-      .prepare(
-        'UPDATE memos SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL',
-      )
-      .run(now, now, id);
 
-    if (res.changes === 0) {
-      return c.json({ error: '随手记不存在', code: 'NOT_FOUND' }, 404);
+    deps.db.exec('BEGIN');
+    try {
+      const existing = deps.db
+        .prepare(
+          'SELECT status FROM memos WHERE id = ? AND deleted_at IS NULL',
+        )
+        .get(id) as { status: MemoStatus } | undefined;
+
+      if (!existing) {
+        deps.db.exec('ROLLBACK');
+        return c.json({ error: '随手记不存在', code: 'NOT_FOUND' }, 404);
+      }
+
+      const shouldCountCompleted = existing.status !== 'abandoned';
+      deps.db
+        .prepare(
+          'UPDATE memos SET deleted_at = ?, updated_at = ?, counted_completed = ? WHERE id = ? AND deleted_at IS NULL',
+        )
+        .run(now, now, shouldCountCompleted ? 1 : 0, id);
+
+      if (shouldCountCompleted) {
+        recordMemoCompleted(deps.db);
+      }
+      deps.db.exec('COMMIT');
+    } catch (err) {
+      deps.db.exec('ROLLBACK');
+      throw err;
     }
 
     deps.sse.broadcast('memos:changed', c.req.header(HEADER_DEVICE_ID) ?? null);
@@ -338,14 +364,36 @@ export function createMemoRoutes(
   router.post('/:id/restore', (c) => {
     const id = c.req.param('id');
     const now = Date.now();
-    const res = deps.db
-      .prepare(
-        'UPDATE memos SET deleted_at = NULL, updated_at = ? WHERE id = ? AND deleted_at IS NOT NULL',
-      )
-      .run(now, id);
 
-    if (res.changes === 0) {
-      return c.json({ error: '该记录无法撤销或已被清理', code: 'NOT_FOUND' }, 404);
+    deps.db.exec('BEGIN');
+    try {
+      const existing = deps.db
+        .prepare(
+          'SELECT counted_completed FROM memos WHERE id = ? AND deleted_at IS NOT NULL',
+        )
+        .get(id) as { counted_completed: number } | undefined;
+
+      if (!existing) {
+        deps.db.exec('ROLLBACK');
+        return c.json(
+          { error: '该记录无法撤销或已被清理', code: 'NOT_FOUND' },
+          404,
+        );
+      }
+
+      deps.db
+        .prepare(
+          'UPDATE memos SET deleted_at = NULL, updated_at = ?, counted_completed = 0 WHERE id = ? AND deleted_at IS NOT NULL',
+        )
+        .run(now, id);
+
+      if (existing.counted_completed === 1) {
+        revertMemoCompleted(deps.db);
+      }
+      deps.db.exec('COMMIT');
+    } catch (err) {
+      deps.db.exec('ROLLBACK');
+      throw err;
     }
 
     const restored = getMemoById(deps.db, id, deps.tokenSecret)!;
@@ -445,7 +493,9 @@ export function createMemoRoutes(
 
       if (parsed.data.deleteMemoAfter) {
         deps.db
-          .prepare('UPDATE memos SET deleted_at = ?, updated_at = ? WHERE id = ?')
+          .prepare(
+            'UPDATE memos SET deleted_at = ?, updated_at = ?, counted_completed = 0 WHERE id = ?',
+          )
           .run(now, now, id);
       }
 

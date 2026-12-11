@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS memos (
   status TEXT NOT NULL DEFAULT 'normal' CHECK (status IN ('pinned', 'normal', 'abandoned')),
   pinned_at INTEGER,
   deleted_at INTEGER,
+  counted_completed INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
@@ -44,6 +45,7 @@ CREATE TABLE IF NOT EXISTS checklists (
   id TEXT PRIMARY KEY,
   title TEXT NOT NULL,
   sort_order INTEGER NOT NULL DEFAULT 0,
+  completed_counted INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
@@ -61,7 +63,111 @@ CREATE TABLE IF NOT EXISTS checklist_items (
 
 CREATE INDEX IF NOT EXISTS idx_checklist_items_parent
   ON checklist_items(checklist_id, sort_order, created_at);
+
+CREATE TABLE IF NOT EXISTS app_stats (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  started_at INTEGER NOT NULL,
+  memos_created INTEGER NOT NULL DEFAULT 0,
+  memos_completed INTEGER NOT NULL DEFAULT 0,
+  checklist_items_checked INTEGER NOT NULL DEFAULT 0,
+  checklists_completed INTEGER NOT NULL DEFAULT 0
+);
 `;
+
+function hasColumn(db: DatabaseSync, table: string, column: string): boolean {
+  const rows = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{
+    name: string;
+  }>;
+  return rows.some((r) => r.name === column);
+}
+
+function migrateAndInitStats(db: DatabaseSync): void {
+  if (!hasColumn(db, 'memos', 'counted_completed')) {
+    db.exec(
+      'ALTER TABLE memos ADD COLUMN counted_completed INTEGER NOT NULL DEFAULT 0;',
+    );
+  }
+  if (!hasColumn(db, 'checklists', 'completed_counted')) {
+    db.exec(
+      'ALTER TABLE checklists ADD COLUMN completed_counted INTEGER NOT NULL DEFAULT 0;',
+    );
+  }
+
+  const existingStats = db
+    .prepare('SELECT id FROM app_stats WHERE id = 1')
+    .get();
+  if (existingStats) return;
+
+  db.exec('BEGIN');
+  try {
+    const minMemo = (
+      db.prepare('SELECT MIN(created_at) AS ts FROM memos').get() as {
+        ts: number | null;
+      }
+    ).ts;
+    const minChecklist = (
+      db.prepare('SELECT MIN(created_at) AS ts FROM checklists').get() as {
+        ts: number | null;
+      }
+    ).ts;
+    const minSession = (
+      db.prepare('SELECT MIN(created_at) AS ts FROM sessions').get() as {
+        ts: number | null;
+      }
+    ).ts;
+
+    const candidates = [minMemo, minChecklist, minSession].filter(
+      (v): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0,
+    );
+    const startedAt =
+      candidates.length > 0 ? Math.min(...candidates) : Date.now();
+
+    const memosCreated = (
+      db
+        .prepare('SELECT COUNT(*) AS cnt FROM memos WHERE deleted_at IS NULL')
+        .get() as { cnt: number }
+    ).cnt;
+
+    const checklistItemsChecked = (
+      db
+        .prepare('SELECT COUNT(*) AS cnt FROM checklist_items WHERE checked = 1')
+        .get() as { cnt: number }
+    ).cnt;
+
+    const completedChecklists = db
+      .prepare(
+        `SELECT c.id
+         FROM checklists c
+         JOIN checklist_items i ON i.checklist_id = c.id
+         GROUP BY c.id
+         HAVING COUNT(*) > 0 AND SUM(CASE WHEN i.checked = 1 THEN 1 ELSE 0 END) = COUNT(*)`,
+      )
+      .all() as Array<{ id: string }>;
+
+    const markCounted = db.prepare(
+      'UPDATE checklists SET completed_counted = 1 WHERE id = ?',
+    );
+    for (const row of completedChecklists) {
+      markCounted.run(row.id);
+    }
+
+    db.prepare(
+      `INSERT INTO app_stats (
+         id, started_at, memos_created, memos_completed, checklist_items_checked, checklists_completed
+       ) VALUES (1, ?, ?, 0, ?, ?)`,
+    ).run(
+      startedAt,
+      memosCreated,
+      checklistItemsChecked,
+      completedChecklists.length,
+    );
+
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+}
 
 export function createDatabase(dbPath: string): DatabaseSync {
   if (dbPath !== ':memory:') {
@@ -75,5 +181,6 @@ export function createDatabase(dbPath: string): DatabaseSync {
   db.exec('PRAGMA foreign_keys = ON;');
   db.exec('PRAGMA busy_timeout = 5000;');
   db.exec(SCHEMA_SQL);
+  migrateAndInitStats(db);
   return db;
 }

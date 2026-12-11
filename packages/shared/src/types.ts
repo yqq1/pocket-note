@@ -91,3 +91,11 @@ export interface AppUpdateLatestResponse {
   available: boolean;
   bundle: AppUpdateBundleInfo | null;
 }
+
+export interface AppStats {
+  startedAt: number;
+  memosCreated: number;
+  memosCompleted: number;
+  checklistItemsChecked: number;
+  checklistsCompleted: number;
+}

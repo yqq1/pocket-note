@@ -5,7 +5,7 @@ import {
   LogOut,
   Moon,
   PenLine,
-  Server,
+  Settings,
   Sun,
   SunMoon,
   WifiOff,
@@ -17,6 +17,7 @@ import { ImageLightbox } from './components/ImageLightbox';
 import { ServerSetupModal } from './components/ServerSetupModal';
 import { SettingsModal } from './components/SettingsModal';
 import { UndoToast } from './components/UndoToast';
+import { useAppStats } from './hooks/useAppStats';
 import { useAppUpdate } from './hooks/useAppUpdate';
 import { useAuthSession } from './hooks/useAuthSession';
 import { useChecklists } from './hooks/useChecklists';
@@ -53,6 +54,12 @@ export function App() {
     api: auth.api,
     enabled: isReady,
     isOffline: auth.isOffline,
+  });
+
+  const appStats = useAppStats({
+    api: auth.api,
+    enabled: isReady,
+    open: settingsOpen,
   });
 
   const checklistsState = useChecklists({
@@ -254,10 +261,10 @@ export function App() {
           <button
             type="button"
             className="nav-item"
-            onClick={() => setServerModalOpen(true)}
+            onClick={() => setSettingsOpen(true)}
           >
-            <Server size={16} />
-            <span>服务器设置</span>
+            <Settings size={16} />
+            <span>设置</span>
           </button>
 
           <button
@@ -388,6 +395,8 @@ export function App() {
         isOffline={auth.isOffline}
         sseConnected={sseConnected}
         cacheUpdatedAt={auth.cacheUpdatedAt}
+        stats={appStats.stats}
+        statsLoading={appStats.loading}
         appUpdate={appUpdate}
         onChangeTheme={setTheme}
         onChangeServer={() => setServerModalOpen(true)}

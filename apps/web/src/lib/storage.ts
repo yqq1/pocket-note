@@ -1,5 +1,5 @@
 import { Preferences } from '@capacitor/preferences';
-import type { Checklist, Memo } from '@pocket-note/shared';
+import type { AppStats, Checklist, Memo } from '@pocket-note/shared';
 import { isNativeApp } from './platform';
 
 const KEYS = {
@@ -9,6 +9,7 @@ const KEYS = {
   THEME: 'pn_theme',
   CACHE_MEMOS: 'pn_cache_memos',
   CACHE_CHECKLISTS: 'pn_cache_checklists',
+  CACHE_STATS: 'pn_cache_stats',
   CACHE_UPDATED_AT: 'pn_cache_updated_at',
 } as const;
 
@@ -123,6 +124,30 @@ export async function writeCachedChecklists(items: Checklist[]): Promise<void> {
   await writeItem(KEYS.CACHE_UPDATED_AT, String(Date.now()));
 }
 
+export async function readCachedStats(): Promise<AppStats | null> {
+  const raw = await readItem(KEYS.CACHE_STATS);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<AppStats>;
+    if (
+      typeof parsed.startedAt === 'number' &&
+      typeof parsed.memosCreated === 'number' &&
+      typeof parsed.memosCompleted === 'number' &&
+      typeof parsed.checklistItemsChecked === 'number' &&
+      typeof parsed.checklistsCompleted === 'number'
+    ) {
+      return parsed as AppStats;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export async function writeCachedStats(stats: AppStats): Promise<void> {
+  await writeItem(KEYS.CACHE_STATS, JSON.stringify(stats));
+}
+
 export async function readCacheUpdatedAt(): Promise<number | null> {
   const raw = await readItem(KEYS.CACHE_UPDATED_AT);
   if (!raw) return null;
@@ -133,5 +158,6 @@ export async function readCacheUpdatedAt(): Promise<number | null> {
 export async function clearOfflineCache(): Promise<void> {
   await writeItem(KEYS.CACHE_MEMOS, null);
   await writeItem(KEYS.CACHE_CHECKLISTS, null);
+  await writeItem(KEYS.CACHE_STATS, null);
   await writeItem(KEYS.CACHE_UPDATED_AT, null);
 }

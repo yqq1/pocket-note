@@ -10,6 +10,7 @@ import { createAppUpdateRoutes } from './routes/app-update.js';
 import { createAuthRoutes } from './routes/auth.js';
 import { createChecklistRoutes } from './routes/checklists.js';
 import { createMemoRoutes } from './routes/memos.js';
+import { createStatsRoutes } from './routes/stats.js';
 import { createSyncRoutes } from './routes/sync.js';
 import { createUploadRoutes } from './routes/uploads.js';
 import { SseBroker } from './services/sse.js';
@@ -124,6 +125,14 @@ export function createApp(options: CreateAppOptions) {
     createAppUpdateRoutes({
       staticDir: options.staticDir ?? null,
       tokenSecret: options.tokenSecret,
+      authMiddleware,
+    }),
+  );
+
+  app.route(
+    '/api/stats',
+    createStatsRoutes({
+      db: options.db,
       authMiddleware,
     }),
   );

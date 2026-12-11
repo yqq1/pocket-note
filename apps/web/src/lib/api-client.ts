@@ -1,6 +1,7 @@
 import {
   HEADER_DEVICE_ID,
   type ApiErrorResponse,
+  type AppStats,
   type AppUpdateLatestResponse,
   type AuthMeResponse,
   type AuthSessionResponse,
@@ -325,5 +326,9 @@ export class ApiClient {
         downloadUrl: this.resolveUrl(res.bundle.downloadUrl),
       },
     };
+  }
+
+  getStats(): Promise<AppStats> {
+    return this.request<AppStats>('/api/stats', { cache: 'no-store' });
   }
 }
