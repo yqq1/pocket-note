@@ -92,7 +92,7 @@ export function AnimatedOverlay({
     }
   }, [state]);
 
-  // Scroll lock (body + inner scroll containers) + Escape key
+  // Prevent background scroll chaining without toggling overflow:hidden (avoids Windows scrollbar layout shift) + Escape key
   useEffect(() => {
     if (!rendered) return;
     document.body.classList.add('overlay-open');
@@ -103,11 +103,45 @@ export function AnimatedOverlay({
         onClose();
       }
     };
+
+    const canScrollTarget = (target: EventTarget | null, deltaY: number) => {
+      if (!(target instanceof HTMLElement)) return false;
+      const panel = target.closest<HTMLElement>('.modal-panel');
+      if (!panel) return false;
+      if (panel.scrollHeight <= panel.clientHeight) return false;
+      if (deltaY < 0 && panel.scrollTop <= 0) return false;
+      if (
+        deltaY > 0 &&
+        panel.scrollTop + panel.clientHeight >= panel.scrollHeight - 1
+      ) {
+        return false;
+      }
+      return true;
+    };
+
+    const onWheel = (e: WheelEvent) => {
+      if (!canScrollTarget(e.target, e.deltaY)) {
+        e.preventDefault();
+      }
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (!(e.target instanceof HTMLElement)) return;
+      const panel = e.target.closest<HTMLElement>('.modal-panel');
+      if (!panel || panel.scrollHeight <= panel.clientHeight) {
+        if (e.cancelable) e.preventDefault();
+      }
+    };
+
     window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('wheel', onWheel, { passive: false });
+    window.addEventListener('touchmove', onTouchMove, { passive: false });
 
     return () => {
       document.body.classList.remove('overlay-open');
       window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('wheel', onWheel);
+      window.removeEventListener('touchmove', onTouchMove);
     };
   }, [rendered, onClose]);
 

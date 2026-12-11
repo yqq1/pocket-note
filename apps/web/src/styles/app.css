@@ -446,7 +446,9 @@ a:hover {
 
 .memos-scroll {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   padding: 24px 28px 96px;
 }
 
@@ -986,6 +988,7 @@ a:hover {
   flex-direction: column;
   padding: 20px 14px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 .checklists-pane-header {
@@ -1163,13 +1166,6 @@ a:hover {
   animation: badge-pop 280ms var(--ease-spring-pop);
 }
 
-body.overlay-open,
-body.overlay-open .memos-scroll,
-body.overlay-open .checklist-detail-scroll,
-body.overlay-open .checklists-pane {
-  overflow: hidden !important;
-}
-
 .progress-fill {
   height: 100%;
   width: 100%;
@@ -1190,7 +1186,9 @@ body.overlay-open .checklists-pane {
 
 .checklist-detail-scroll {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   padding: 24px 32px 24px;
 }
 
@@ -1507,6 +1505,7 @@ body.overlay-open .checklists-pane {
   align-items: center;
   justify-content: center;
   padding: 20px;
+  overscroll-behavior: contain;
   opacity: 0;
   transition: opacity var(--duration-base) var(--ease-enter);
 }
@@ -1531,6 +1530,7 @@ body.overlay-open .checklists-pane {
   box-shadow: var(--shadow-modal);
   max-height: 90vh;
   overflow-y: auto;
+  overscroll-behavior: contain;
   opacity: 0;
   transform: translateY(12px) scale(0.96);
   transition: opacity var(--duration-base) var(--ease-enter),
