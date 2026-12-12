@@ -17,6 +17,7 @@ import type { Checklist, ChecklistItem } from '@pocket-note/shared';
 import { AnimatedOverlay } from '../components/AnimatedOverlay';
 import { RichText } from '../components/RichText';
 import { useSortableList } from '../hooks/useSortableList';
+import { pasteTaskLink } from '../lib/pasteTaskLink';
 
 interface ChecklistsPageProps {
   checklists: Checklist[];
@@ -566,6 +567,7 @@ export function ChecklistsPage({
                                 className="text-input"
                                 style={{ minHeight: 36, padding: '6px 10px' }}
                                 value={editItemTitle}
+                                onPaste={pasteTaskLink(setEditItemTitle)}
                                 onChange={(e) => setEditItemTitle(e.target.value)}
                                 autoFocus
                                 onKeyDown={(e) => {
@@ -581,6 +583,7 @@ export function ChecklistsPage({
                                 className="add-note-input"
                                 placeholder="备注（可选）"
                                 value={editItemNote}
+                                onPaste={pasteTaskLink(setEditItemNote)}
                                 onChange={(e) => setEditItemNote(e.target.value)}
                                 onKeyDown={(e) => {
                                   if (e.key === 'Enter') {
@@ -679,6 +682,7 @@ export function ChecklistsPage({
                           isOffline ? '离线只读模式' : '添加新条目...'
                         }
                         value={newItemTitle}
+                        onPaste={pasteTaskLink(setNewItemTitle)}
                         disabled={isOffline}
                         onChange={(e) => setNewItemTitle(e.target.value)}
                         aria-label="新清单条目"
@@ -710,6 +714,7 @@ export function ChecklistsPage({
                         className="add-note-input"
                         placeholder="备注（可选）"
                         value={newItemNote}
+                        onPaste={pasteTaskLink(setNewItemNote)}
                         disabled={isOffline}
                         onChange={(e) => setNewItemNote(e.target.value)}
                       />
@@ -818,6 +823,7 @@ export function ChecklistsPage({
                 className="text-input"
                 placeholder="添加新条目..."
                 value={mobileItemTitle}
+                onPaste={pasteTaskLink(setMobileItemTitle)}
                 disabled={isOffline}
                 autoFocus={mobileAddItemOpen}
                 onChange={(e) => setMobileItemTitle(e.target.value)}
@@ -830,6 +836,7 @@ export function ChecklistsPage({
                 className="text-input"
                 placeholder="备注（可选）"
                 value={mobileItemNote}
+                onPaste={pasteTaskLink(setMobileItemNote)}
                 disabled={isOffline}
                 onChange={(e) => setMobileItemNote(e.target.value)}
                 aria-label="条目备注"

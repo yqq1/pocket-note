@@ -8,6 +8,7 @@ import {
 } from 'react';
 import { ImagePlus, Loader2, Send, X } from 'lucide-react';
 import { MAX_MEMO_IMAGES, type UploadedImageResponse } from '@pocket-note/shared';
+import { pasteTaskLink } from '../lib/pasteTaskLink';
 
 interface MemoComposerProps {
   disabled: boolean;
@@ -89,7 +90,9 @@ export function MemoComposer({
     if (imageFiles.length > 0) {
       e.preventDefault();
       void handleFiles(imageFiles);
+      return;
     }
+    pasteTaskLink(setContent)(e);
   };
 
   const canSend =

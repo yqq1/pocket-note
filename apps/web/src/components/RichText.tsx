@@ -1,4 +1,3 @@
-import { Link2 } from 'lucide-react';
 import { parseTextWithUrls } from '../lib/format';
 
 interface RichTextProps {
@@ -16,13 +15,11 @@ export function RichText({ text }: RichTextProps) {
             href={seg.href}
             target="_blank"
             rel="noopener noreferrer"
-            className="link-chip"
             title={seg.href}
             data-no-drag="true"
             onClick={(e) => e.stopPropagation()}
           >
-            <Link2 size={12} className="link-chip-icon" aria-hidden="true" />
-            <span>{seg.label}</span>
+            {seg.label}
           </a>
         ) : (
           <span key={idx}>{seg.value}</span>

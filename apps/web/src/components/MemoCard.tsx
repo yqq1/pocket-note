@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { Memo, MemoStatus } from '@pocket-note/shared';
 import { formatRelativeTime } from '../lib/format';
+import { pasteTaskLink } from '../lib/pasteTaskLink';
 import { RichText } from './RichText';
 
 interface MemoCardProps {
@@ -109,6 +110,7 @@ export function MemoCard({
           <textarea
             className="memo-edit-textarea"
             value={draft}
+            onPaste={pasteTaskLink(setDraft)}
             onChange={(e) => setDraft(e.target.value)}
             autoFocus
             onKeyDown={(e) => {

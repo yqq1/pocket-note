@@ -22,7 +22,7 @@ export type TextSegment =
 
 // Match either [custom label](https://...) or bare https://... URLs
 const LINK_TOKEN_REGEX =
-  /\[([^\]\r\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"'`\u4e00-\u9fa5]+)/g;
+  /\[((?:\\\]|[^\]\r\n])+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"'`\u4e00-\u9fa5]+)/gi;
 
 export function parseTextWithUrls(text: string): TextSegment[] {
   if (!text) return [];
@@ -41,14 +41,14 @@ export function parseTextWithUrls(text: string): TextSegment[] {
     const bareUrl = match[3];
 
     if (mdLabel && mdHref) {
-      const cleanLabel = mdLabel.trim() || '链接';
+      const cleanLabel = mdLabel.replace(/\\\]/g, ']').trim() || mdHref;
       segments.push({ type: 'link', label: cleanLabel, href: mdHref });
     } else if (bareUrl) {
       // Strip trailing punctuation often attached to URLs in Chinese/English prose
       const trimmed = bareUrl.replace(/[.,;:!?)\]）】》」』]+$/, '');
       const trail = bareUrl.slice(trimmed.length);
       if (trimmed) {
-        segments.push({ type: 'link', label: '链接', href: trimmed });
+        segments.push({ type: 'link', label: trimmed, href: trimmed });
       }
       if (trail) {
         segments.push({ type: 'text', value: trail });

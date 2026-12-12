@@ -6,6 +6,7 @@ import type {
   Memo,
 } from '@pocket-note/shared';
 import { AnimatedOverlay } from './AnimatedOverlay';
+import { pasteTaskLink } from '../lib/pasteTaskLink';
 
 interface ConvertModalProps {
   memo: Memo | null;
@@ -169,6 +170,7 @@ export function ConvertModal({
               rows={3}
               style={{ resize: 'none', lineHeight: 1.5 }}
               value={itemTitle}
+              onPaste={pasteTaskLink(setItemTitle)}
               onChange={(e) => setItemTitle(e.target.value)}
             />
           </div>
@@ -183,6 +185,7 @@ export function ConvertModal({
               className="text-input"
               placeholder="备注（可选）"
               value={itemNote}
+              onPaste={pasteTaskLink(setItemNote)}
               onChange={(e) => setItemNote(e.target.value)}
             />
           </div>
