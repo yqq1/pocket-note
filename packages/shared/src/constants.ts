@@ -8,7 +8,6 @@ export const SYNC_EVENT_TYPES = [
 ] as const;
 export type SyncEventType = (typeof SYNC_EVENT_TYPES)[number];
 
-export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 export const IMAGE_URL_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 export const APP_UPDATE_URL_TTL_MS = 10 * 60 * 1000; // 10 minutes
 export const SSE_TICKET_TTL_MS = 60 * 1000; // 60 seconds

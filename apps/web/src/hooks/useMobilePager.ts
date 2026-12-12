@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 const MOBILE_MQ = '(max-width: 767px)';
 const EDGE_GUARD_PX = 20;
 const LOCK_THRESHOLD_PX = 8;
-const SNAP_DISTANCE_RATIO = 0.28;
+const SNAP_DISTANCE_RATIO = 0.11;
+const MAX_SNAP_DISTANCE_PX = 44;
+const MIN_FLICK_PX = 22;
 const SNAP_VELOCITY_PX_PER_MS = 0.35;
 const RUBBER_BAND_FACTOR = 0.22;
 const MAX_OVERSCROLL_PX = 48;
@@ -84,9 +86,7 @@ export function useMobilePager({
     let direction: 'none' | 'horizontal' | 'vertical' = 'none';
     let startX = 0;
     let startY = 0;
-    let lastX = 0;
-    let lastTime = 0;
-    let velocity = 0;
+    let startTime = 0;
     let width = 1;
     let rafId = 0;
     let pendingDx = 0;
@@ -122,7 +122,11 @@ export function useMobilePager({
     };
 
     const onTouchStart = (e: TouchEvent) => {
-      if (disabledRef.current || e.touches.length !== 1) return;
+      if (e.touches.length !== 1) {
+        if (tracking) finishDrag(e);
+        return;
+      }
+      if (disabledRef.current) return;
       const touch = e.touches[0];
       if (!touch) return;
 
@@ -137,9 +141,7 @@ export function useMobilePager({
       direction = 'none';
       startX = touch.clientX;
       startY = touch.clientY;
-      lastX = touch.clientX;
-      lastTime = performance.now();
-      velocity = 0;
+      startTime = e.timeStamp;
       width = viewport.clientWidth || vw || 1;
       pendingDx = 0;
     };
@@ -174,13 +176,6 @@ export function useMobilePager({
         if (e.cancelable) {
           e.preventDefault();
         }
-        const now = performance.now();
-        const dt = now - lastTime;
-        if (dt > 0) {
-          velocity = (touch.clientX - lastX) / dt;
-          lastX = touch.clientX;
-          lastTime = now;
-        }
         pendingDx = dx;
         if (rafId === 0) {
           rafId = window.requestAnimationFrame(() => {
@@ -191,7 +186,7 @@ export function useMobilePager({
       }
     };
 
-    const finishDrag = () => {
+    const finishDrag = (e: TouchEvent) => {
       if (!tracking) return;
       tracking = false;
       if (rafId !== 0) {
@@ -199,25 +194,18 @@ export function useMobilePager({
         rafId = 0;
       }
 
-      if (direction !== 'horizontal') {
-        direction = 'none';
-        return;
-      }
-      direction = 'none';
-
       const baseIndex = activeIndexRef.current;
-      const dx = pendingDx;
-      let targetIndex: 0 | 1 = baseIndex;
-
-      if (baseIndex === 0) {
-        if (dx < -width * SNAP_DISTANCE_RATIO || velocity < -SNAP_VELOCITY_PX_PER_MS) {
-          targetIndex = 1;
-        }
-      } else {
-        if (dx > width * SNAP_DISTANCE_RATIO || velocity > SNAP_VELOCITY_PX_PER_MS) {
-          targetIndex = 0;
-        }
-      }
+      const end = e.changedTouches[0];
+      const dx = end ? end.clientX - startX : pendingDx;
+      const dy = end ? end.clientY - startY : 0;
+      const distance = baseIndex === 0 ? -dx : dx;
+      const elapsed = Math.max(1, e.timeStamp - startTime);
+      const threshold = Math.min(MAX_SNAP_DISTANCE_PX, width * SNAP_DISTANCE_RATIO);
+      const flick = distance >= MIN_FLICK_PX && distance / elapsed >= SNAP_VELOCITY_PX_PER_MS;
+      const shouldSwitch = e.type === 'touchend' && !disabledRef.current &&
+        distance > Math.abs(dy) * 1.25 && (distance >= threshold || flick);
+      const targetIndex = shouldSwitch ? (baseIndex === 0 ? 1 : 0) : baseIndex;
+      direction = 'none';
 
       const track = trackRef.current;
       const dots = dotsRef.current;

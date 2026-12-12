@@ -13,6 +13,7 @@ export interface AppVariables {
 
 export function createAuthMiddleware(
   db: DatabaseSync,
+  sessionScope: string,
 ): MiddlewareHandler<{ Variables: AppVariables }> {
   return async (c, next) => {
     const authHeader = c.req.header('authorization');
@@ -25,7 +26,7 @@ export function createAuthMiddleware(
       return c.json({ error: '未登录或会话已过期', code: 'UNAUTHORIZED' }, 401);
     }
 
-    const tokenHash = hashToken(rawToken);
+    const tokenHash = hashToken(rawToken, sessionScope);
     const now = Date.now();
     const row = db
       .prepare(

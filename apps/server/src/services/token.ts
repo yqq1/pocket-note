@@ -5,8 +5,8 @@ import {
   SSE_TICKET_TTL_MS,
 } from '@pocket-note/shared';
 
-export function hashToken(rawToken: string): string {
-  return crypto.createHash('sha256').update(rawToken).digest('hex');
+export function hashToken(rawToken: string, sessionScope: string): string {
+  return `${sessionScope}:${crypto.createHash('sha256').update(rawToken).digest('hex')}`;
 }
 
 export function generateOpaqueToken(): string {

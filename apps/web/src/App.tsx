@@ -70,12 +70,9 @@ export function App() {
   const pager = useMobilePager({
     enabled: isReady && isMobile,
     activeIndex: activePageIndex,
-    disabled: anyOverlayOpen || inMobileChecklistDetail || isDraggingSort,
+    disabled: anyOverlayOpen || isDraggingSort,
     onChangeIndex: (next) => {
       setActiveTab(next === 0 ? 'memos' : 'checklists');
-      if (next === 0) {
-        setMobileDetailOpen(false);
-      }
     },
   });
 

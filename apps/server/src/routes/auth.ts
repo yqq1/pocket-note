@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { Hono } from 'hono';
-import { loginSchema, SESSION_TTL_MS } from '@pocket-note/shared';
+import { loginSchema } from '@pocket-note/shared';
 import type { AppVariables } from '../middleware/auth.js';
 import type { LoginRateLimiter } from '../middleware/rate-limit.js';
 import {
@@ -13,6 +13,7 @@ import {
 interface AuthRouteDeps {
   db: DatabaseSync;
   appPassword: string;
+  sessionScope: string;
   rateLimiter: LoginRateLimiter;
   authMiddleware: ReturnType<typeof import('../middleware/auth.js').createAuthMiddleware>;
 }
@@ -70,9 +71,9 @@ export function createAuthRoutes(deps: AuthRouteDeps): Hono<{ Variables: AppVari
     deps.rateLimiter.reset(clientKey);
 
     const rawToken = generateOpaqueToken();
-    const tokenHash = hashToken(rawToken);
+    const tokenHash = hashToken(rawToken, deps.sessionScope);
     const now = Date.now();
-    const expiresAt = now + SESSION_TTL_MS;
+    const expiresAt = 8_640_000_000_000_000; // Maximum valid JS timestamp keeps the numeric API contract.
 
     deps.db
       .prepare(

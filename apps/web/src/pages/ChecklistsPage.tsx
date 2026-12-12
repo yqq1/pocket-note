@@ -16,6 +16,7 @@ import {
 import type { Checklist, ChecklistItem } from '@pocket-note/shared';
 import { AnimatedOverlay } from '../components/AnimatedOverlay';
 import { RichText } from '../components/RichText';
+import { ExpandableText } from '../components/ExpandableText';
 import { useSortableList } from '../hooks/useSortableList';
 import { pasteTaskLink } from '../lib/pasteTaskLink';
 
@@ -393,18 +394,20 @@ export function ChecklistsPage({
                         }}
                       />
                     ) : (
-                      <button
-                        type="button"
-                        className="detail-title-btn"
-                        disabled={isOffline}
-                        title="点击重命名清单"
-                        onClick={() => {
-                          setTitleDraft(activeChecklist.title);
-                          setRenaming(true);
-                        }}
-                      >
-                        {activeChecklist.title}
-                      </button>
+                      <ExpandableText key={activeChecklist.id}>
+                        <button
+                          type="button"
+                          className="detail-title-btn"
+                          disabled={isOffline}
+                          title="点击重命名清单"
+                          onClick={() => {
+                            setTitleDraft(activeChecklist.title);
+                            setRenaming(true);
+                          }}
+                        >
+                          {activeChecklist.title}
+                        </button>
+                      </ExpandableText>
                     )}
                   </div>
 
@@ -627,14 +630,16 @@ export function ChecklistsPage({
                                 }}
                                 style={{ cursor: isOffline ? 'default' : 'pointer' }}
                               >
-                                <div className="check-item-title">
-                                  <RichText text={item.title} />
-                                </div>
-                                {item.note && (
-                                  <div className="check-item-note">
-                                    <RichText text={item.note} />
+                                <ExpandableText>
+                                  <div className="check-item-title">
+                                    <RichText text={item.title} />
                                   </div>
-                                )}
+                                  {item.note && (
+                                    <div className="check-item-note">
+                                      <RichText text={item.note} />
+                                    </div>
+                                  )}
+                                </ExpandableText>
                               </div>
 
                               <div className="check-item-actions">

@@ -1,4 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createApp } from '../src/app.js';
+import { runCleanup } from '../src/services/cleanup.js';
 import { createTestContext, type TestContext } from './helpers.js';
 
 describe('Auth & Rate Limit API', () => {
@@ -9,6 +11,7 @@ describe('Auth & Rate Limit API', () => {
   });
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     await ctx.cleanup();
   });
 
@@ -40,6 +43,33 @@ describe('Auth & Rate Limit API', () => {
       headers: { Authorization: `Bearer ${token}` },
     });
     expect(afterLogout.status).toBe(401);
+  });
+
+  function restart(appPassword = 'super-secret-password') {
+    return createApp({
+      db: ctx.db,
+      uploadsDir: ctx.uploadsDir,
+      maxUploadBytes: 1024,
+      appPassword,
+      tokenSecret: 'test-token-secret-at-least-32-chars!!',
+    }).app;
+  }
+
+  it('keeps memos and checklists accessible after years, cleanup and restart', async () => {
+    const headers = { Authorization: `Bearer ${await ctx.login()}` };
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 3650 * 86_400_000);
+    await runCleanup(ctx.db, ctx.uploadsDir);
+    const app = restart();
+    for (const path of ['/api/auth/me', '/api/memos', '/api/checklists']) {
+      expect((await app.request(path, { headers })).status, path).toBe(200);
+    }
+  });
+
+  it('revokes sessions even when the original password is restored', async () => {
+    const headers = { Authorization: `Bearer ${await ctx.login()}` };
+    const changed = restart('changed-password');
+    expect((await changed.request('/api/auth/me', { headers })).status).toBe(401);
+    expect((await restart().request('/api/auth/me', { headers })).status).toBe(401);
   });
 
   it('locks out IP after 5 consecutive wrong passwords', async () => {

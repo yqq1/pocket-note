@@ -14,6 +14,7 @@ import type { Memo, MemoStatus } from '@pocket-note/shared';
 import { formatRelativeTime } from '../lib/format';
 import { pasteTaskLink } from '../lib/pasteTaskLink';
 import { RichText } from './RichText';
+import { ExpandableText } from './ExpandableText';
 
 interface MemoCardProps {
   memo: Memo;
@@ -147,9 +148,11 @@ export function MemoCard({
       ) : (
         <>
           {memo.content && (
-            <p className="memo-content">
-              <RichText text={memo.content} />
-            </p>
+            <ExpandableText>
+              <p className="memo-content">
+                <RichText text={memo.content} />
+              </p>
+            </ExpandableText>
           )}
 
           {memo.images.length > 0 && (

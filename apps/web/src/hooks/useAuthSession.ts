@@ -14,6 +14,8 @@ import {
 
 export type AuthStage = 'booting' | 'server-setup' | 'locked' | 'ready';
 
+const NATIVE_SERVER_URL = 'http://8.148.69.233:3080';
+
 export function useAuthSession() {
   const [stage, setStage] = useState<AuthStage>('booting');
   const [serverUrl, setServerUrlState] = useState<string>('');
@@ -77,14 +79,9 @@ export function useAuthSession() {
       setDeviceId(devId);
       setCacheUpdatedAt(cachedTs);
 
-      // Native APK requires a configured server URL before anything else
-      if (isNativeApp() && !savedUrl) {
-        setStage('server-setup');
-        return;
-      }
-
-      serverUrlRef.current = savedUrl;
-      setServerUrlState(savedUrl);
+      const url = savedUrl || (isNativeApp() ? NATIVE_SERVER_URL : '');
+      serverUrlRef.current = url;
+      setServerUrlState(url);
 
       if (!savedToken) {
         setStage('locked');
@@ -95,20 +92,20 @@ export function useAuthSession() {
       setTokenState(savedToken);
 
       try {
-        await api.me();
+        const session = await api.me();
         if (!active) return;
+        if (!session?.authenticated) throw new Error('无法验证登录状态');
         setIsOffline(false);
         setStage('ready');
       } catch (err) {
         if (!active) return;
-        if (err instanceof ApiError && err.isNetworkError) {
+        if (err instanceof ApiError && (err.isNetworkError || err.status >= 500)) {
           // Offline read-only mode: let the user enter and view cached snapshots!
           setIsOffline(true);
           setStage('ready');
         } else {
           tokenRef.current = null;
           setTokenState(null);
-          await setStoredToken(null);
           setStage('locked');
         }
       }
@@ -119,24 +116,45 @@ export function useAuthSession() {
     };
   }, [api]);
 
+  const logout = useCallback(async () => {
+    setAuthError(null);
+    if (tokenRef.current) {
+      try {
+        const result = await api.logout();
+        if (!result?.ok) throw new Error('未确认注销');
+      } catch (err) {
+        if (!(err instanceof ApiError && err.status === 401)) {
+          setAuthError('已在本机退出，服务器未确认注销。修改服务器密码可使旧登录失效。');
+        }
+      }
+    } else if (await getStoredToken()) {
+      setAuthError('未能验证原服务器的登录状态，旧会话可能仍然有效。');
+    }
+    tokenRef.current = null;
+    setTokenState(null);
+    await setStoredToken(null);
+    await clearOfflineCache();
+    setStage('locked');
+  }, [api]);
+
   const testAndSaveServerUrl = useCallback(
     async (rawUrl: string) => {
       const normalized = normalizeServerUrl(rawUrl);
       if (!normalized && isNativeApp()) {
         throw new Error('请输入服务器地址，例如 http://1.2.3.4:3080');
       }
-      await api.checkHealth(normalized || undefined);
+      await api.checkHealth(normalized);
+      if (normalized === serverUrlRef.current) {
+        setStage(tokenRef.current ? 'ready' : 'locked');
+        return;
+      }
+      await logout();
       await setStoredServerUrl(normalized);
       serverUrlRef.current = normalized;
       setServerUrlState(normalized);
       setIsOffline(false);
-      // Clear previous token when switching server
-      tokenRef.current = null;
-      setTokenState(null);
-      await setStoredToken(null);
-      setStage('locked');
     },
-    [api],
+    [api, logout],
   );
 
   const openServerSetup = useCallback(() => {
@@ -174,19 +192,6 @@ export function useAuthSession() {
     },
     [api],
   );
-
-  const logout = useCallback(async () => {
-    try {
-      await api.logout();
-    } catch {
-      // Ignore network errors on logout
-    }
-    tokenRef.current = null;
-    setTokenState(null);
-    await setStoredToken(null);
-    await clearOfflineCache();
-    setStage('locked');
-  }, [api]);
 
   const markOnline = useCallback(() => {
     setIsOffline(false);

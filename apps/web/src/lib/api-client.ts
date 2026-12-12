@@ -95,7 +95,7 @@ export class ApiClient {
 
     if (!res.ok) {
       const errBody = (data ?? {}) as Partial<ApiErrorResponse>;
-      if (res.status === 401 && path !== '/api/auth/login') {
+      if (res.status === 401 && token && token === this.cfg.getToken() && path !== '/api/auth/login') {
         this.cfg.onUnauthorized?.();
       }
       throw new ApiError(
@@ -110,7 +110,7 @@ export class ApiClient {
   }
 
   async checkHealth(baseUrlOverride?: string): Promise<{ ok: boolean; timestamp: number }> {
-    const url = baseUrlOverride
+    const url = baseUrlOverride !== undefined
       ? `${baseUrlOverride.replace(/\/+$/, '')}/api/health`
       : this.resolveUrl('/api/health');
 

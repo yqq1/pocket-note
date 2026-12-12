@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
@@ -46,7 +47,14 @@ export function createApp(options: CreateAppOptions) {
   const sse = options.sse ?? new SseBroker();
   const rateLimiter = options.rateLimiter ?? new LoginRateLimiter();
   const ticketStore = options.ticketStore ?? new SseTicketStore();
-  const authMiddleware = createAuthMiddleware(options.db);
+  const sessionScope = createHmac('sha256', options.tokenSecret)
+    .update('session:')
+    .update(options.appPassword)
+    .digest('hex');
+  // Expire old sessions even if a previous password is later restored.
+  options.db.prepare('UPDATE sessions SET expires_at = 0 WHERE expires_at > 0 AND token_hash NOT GLOB ?')
+    .run(`${sessionScope}:*`);
+  const authMiddleware = createAuthMiddleware(options.db, sessionScope);
 
   // CORS: allow Capacitor local WebView origins, localhost dev servers, and same-origin
   app.use(
@@ -76,6 +84,7 @@ export function createApp(options: CreateAppOptions) {
     createAuthRoutes({
       db: options.db,
       appPassword: options.appPassword,
+      sessionScope,
       rateLimiter,
       authMiddleware,
     }),
