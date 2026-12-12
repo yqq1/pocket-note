@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import {
   ChevronDown,
   PenLine,
@@ -12,7 +12,7 @@ import type { Memo, MemoStatus, UploadedImageResponse } from '@pocket-note/share
 import { AnimatedOverlay } from '../components/AnimatedOverlay';
 import { MemoCard } from '../components/MemoCard';
 import { MemoComposer } from '../components/MemoComposer';
-import { useFlipList } from '../hooks/useFlipList';
+import { FlipList } from '../components/FlipList';
 import { useSortableList } from '../hooks/useSortableList';
 
 interface MemosPageProps {
@@ -70,7 +70,6 @@ export function MemosPage({
 }: MemosPageProps) {
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [abandonedExpanded, setAbandonedExpanded] = useState(true);
-  const feedRef = useRef<HTMLDivElement>(null);
 
   const hasQuery = searchQuery.trim().length > 0;
   const totalVisible =
@@ -113,11 +112,9 @@ export function MemosPage({
           : []),
       ].join('|');
 
-  useFlipList(feedRef, flipKey);
-
   return (
     <div className="memos-scroll">
-      <div className="memos-container" ref={feedRef}>
+      <FlipList layoutKey={flipKey}>
         <header className="page-topbar">
           <h1 className="page-heading">
             随手记
@@ -352,7 +349,7 @@ export function MemosPage({
             )}
           </>
         )}
-      </div>
+      </FlipList>
 
       {/* Mobile composer bottom sheet */}
       <AnimatedOverlay
