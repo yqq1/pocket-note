@@ -170,10 +170,6 @@ a:hover {
     transform var(--duration-press) var(--ease-spring-pop);
 }
 
-.btn-primary:hover:not(:disabled) {
-  background: var(--accent-bg-hover);
-}
-
 .btn-primary:active:not(:disabled) {
   transform: scale(0.965);
 }
@@ -218,10 +214,6 @@ a:hover {
     transform var(--duration-press) var(--ease-spring-pop);
 }
 
-.btn-secondary:hover:not(:disabled) {
-  background: var(--bg-hover);
-}
-
 .btn-secondary:active:not(:disabled) {
   transform: scale(0.97);
 }
@@ -240,18 +232,28 @@ a:hover {
     color var(--duration-fast) var(--ease-out);
 }
 
-.btn-ghost:hover:not(:disabled) {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
-
 .btn-danger-ghost {
   color: var(--danger-text);
 }
 
-.btn-danger-ghost:hover:not(:disabled) {
-  background: var(--danger-soft);
-  color: var(--danger-text);
+@media (hover: hover) and (pointer: fine) {
+  .btn-primary:hover:not(:disabled) {
+    background: var(--accent-bg-hover);
+  }
+
+  .btn-secondary:hover:not(:disabled) {
+    background: var(--bg-hover);
+  }
+
+  .btn-ghost:hover:not(:disabled) {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+  }
+
+  .btn-danger-ghost:hover:not(:disabled) {
+    background: var(--danger-soft);
+    color: var(--danger-text);
+  }
 }
 
 .btn-full {
@@ -285,8 +287,10 @@ a:hover {
   border-radius: 6px;
 }
 
-.link-btn:hover {
-  background: var(--accent-soft);
+@media (hover: hover) and (pointer: fine) {
+  .link-btn:hover {
+    background: var(--accent-soft);
+  }
 }
 
 /* ==================== App Shell (Desktop + Mobile) ==================== */
@@ -350,9 +354,11 @@ a:hover {
     transform var(--duration-press) var(--ease-spring-pop);
 }
 
-.nav-item:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
+@media (hover: hover) and (pointer: fine) {
+  .nav-item:hover {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+  }
 }
 
 .nav-item:active {
@@ -534,11 +540,6 @@ a:hover {
   color: var(--text-muted);
 }
 
-.search-clear:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
-
 .icon-btn {
   position: relative;
   width: 36px;
@@ -553,11 +554,6 @@ a:hover {
     transform var(--duration-press) var(--ease-spring-pop);
 }
 
-.icon-btn:hover:not(:disabled) {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
-
 .icon-btn:active:not(:disabled) {
   transform: scale(0.91);
 }
@@ -567,13 +563,21 @@ a:hover {
   background: transparent;
 }
 
-.icon-btn.active:hover:not(:disabled) {
-  background: var(--accent-soft);
-}
+@media (hover: hover) and (pointer: fine) {
+  .search-clear:hover,
+  .icon-btn:hover:not(:disabled) {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+  }
 
-.icon-btn.danger:hover:not(:disabled) {
-  background: var(--danger-soft);
-  color: var(--danger-text);
+  .icon-btn.active:hover:not(:disabled) {
+    background: var(--accent-soft);
+  }
+
+  .icon-btn.danger:hover:not(:disabled) {
+    background: var(--danger-soft);
+    color: var(--danger-text);
+  }
 }
 
 /* Composer */
@@ -1132,9 +1136,11 @@ a:hover {
   font-weight: 500;
 }
 
-.btn-ghost.reset-highlight:hover:not(:disabled) {
-  background: var(--pinned-bg-hover);
-  color: var(--accent-text);
+@media (hover: hover) and (pointer: fine) {
+  .btn-ghost.reset-highlight:hover:not(:disabled) {
+    background: var(--pinned-bg-hover);
+    color: var(--accent-text);
+  }
 }
 
 .progress-track {
@@ -1264,8 +1270,10 @@ a:hover {
   word-break: break-word;
 }
 
-.detail-title-btn:hover {
-  background: var(--bg-surface);
+@media (hover: hover) and (pointer: fine) {
+  .detail-title-btn:hover {
+    background: var(--bg-surface);
+  }
 }
 
 .detail-title-input {
@@ -1461,20 +1469,22 @@ a:hover {
     color var(--duration-fast) var(--ease-out);
 }
 
-.note-toggle-btn:hover:not(:disabled) {
-  background: var(--bg-hover);
-  color: var(--text-primary);
+@media (hover: hover) and (pointer: fine) {
+  .note-toggle-btn:hover:not(:disabled) {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+  }
+
+  .check-item-row:hover .check-item-actions,
+  .check-item-row:focus-within .check-item-actions {
+    opacity: 1;
+  }
 }
 
 .note-toggle-btn.active {
   background: var(--accent-soft);
   border-color: var(--accent-bg);
   color: var(--accent-text);
-}
-
-.check-item-row:hover .check-item-actions,
-.check-item-row:focus-within .check-item-actions {
-  opacity: 1;
 }
 
 .add-item-dock {
