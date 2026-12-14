@@ -20,6 +20,8 @@ interface MemoCardProps {
   memo: Memo;
   flipId: string;
   sortId?: string;
+  animateEnter?: boolean;
+  onEnterDone?: () => void;
   canDrag?: boolean;
   dragTouchProps?: HTMLAttributes<HTMLElement>;
   dragHandleProps?: HTMLAttributes<HTMLElement>;
@@ -37,6 +39,8 @@ export function MemoCard({
   memo,
   flipId,
   sortId,
+  animateEnter = false,
+  onEnterDone,
   canDrag = false,
   dragTouchProps,
   dragHandleProps,
@@ -63,7 +67,7 @@ export function MemoCard({
         deleteCommitRef.current = true;
         void onDelete(memo);
       }
-    }, 155);
+    }, 130);
   };
 
   const handleSaveEdit = async () => {
@@ -82,8 +86,13 @@ export function MemoCard({
     <article
       data-flip-id={flipId}
       data-sort-id={sortId}
-      className={`memo-row ${isPinned ? 'pinned' : ''} ${isAbandoned ? 'abandoned' : ''} ${exiting ? 'exiting' : ''} ${canDrag && !editing ? 'sortable-card' : ''}`}
+      className={`memo-row ${isPinned ? 'pinned' : ''} ${isAbandoned ? 'abandoned' : ''} ${animateEnter ? 'is-entering' : ''} ${exiting ? 'exiting' : ''} ${canDrag && !editing ? 'sortable-card' : ''}`}
       {...(!editing && canDrag ? dragTouchProps : undefined)}
+      onAnimationEnd={(e) => {
+        if (animateEnter && e.target === e.currentTarget && e.animationName === 'memo-enter') {
+          onEnterDone?.();
+        }
+      }}
       onTransitionEnd={(e) => {
         if (
           exiting &&

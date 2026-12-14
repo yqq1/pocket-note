@@ -37,20 +37,34 @@ export function ConvertModal({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const checklistsRef = useRef(checklists);
+  checklistsRef.current = checklists;
+  const memoId = memo?.id ?? null;
+
   useEffect(() => {
     if (!memo) return;
+    const latestChecklists = checklistsRef.current;
     const lines = memo.content
       .split(/\r?\n/)
       .map((l) => l.trim())
       .filter(Boolean);
-    setMode(checklists.length > 0 ? 'existing' : 'new');
-    setSelectedId(checklists[0]?.id ?? '');
+    setMode(latestChecklists.length > 0 ? 'existing' : 'new');
+    setSelectedId(latestChecklists[0]?.id ?? '');
     setNewTitle('');
     setItemTitle(lines[0] ?? '来自随手记');
     setItemNote(lines.slice(1).join(' / '));
     setDeleteAfter(true);
     setError(null);
-  }, [memo, checklists]);
+    // Only re-initialize draft when opening or switching target memo; SSE checklist refreshes must not wipe user input
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [memoId]);
+
+  useEffect(() => {
+    if (!memoId) return;
+    if (selectedId && !checklists.some((c) => c.id === selectedId)) {
+      setSelectedId(checklists[0]?.id ?? '');
+    }
+  }, [memoId, checklists, selectedId]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();

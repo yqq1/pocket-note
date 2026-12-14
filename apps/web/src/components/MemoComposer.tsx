@@ -5,15 +5,31 @@ import {
   type ChangeEvent,
   type ClipboardEvent,
   type KeyboardEvent,
+  type SetStateAction,
 } from 'react';
-import { ImagePlus, Loader2, Send, X } from 'lucide-react';
+import { ImagePlus, Loader2, RotateCcw, Send, X } from 'lucide-react';
 import { MAX_MEMO_IMAGES, type UploadedImageResponse } from '@pocket-note/shared';
 import { pasteTaskLink } from '../lib/pasteTaskLink';
+
+export interface ComposerDraftState {
+  content: string;
+  images: UploadedImageResponse[];
+}
+
+export interface FailedDraftBanner {
+  error: string;
+  onRestore: () => void;
+  onDismiss: () => void;
+}
 
 interface MemoComposerProps {
   disabled: boolean;
   autoFocus?: boolean;
   placeholder?: string;
+  controlledDraft?: ComposerDraftState;
+  onDraftChange?: (updater: (prev: ComposerDraftState) => ComposerDraftState) => void;
+  fireAndForget?: boolean;
+  failedBanner?: FailedDraftBanner | null;
   onUploadImage: (file: File) => Promise<UploadedImageResponse>;
   onSubmit: (content: string, images: UploadedImageResponse[]) => Promise<void>;
   onSuccess?: () => void;
@@ -23,12 +39,16 @@ export function MemoComposer({
   disabled,
   autoFocus = false,
   placeholder = '记点什么...',
+  controlledDraft,
+  onDraftChange,
+  fireAndForget = false,
+  failedBanner = null,
   onUploadImage,
   onSubmit,
   onSuccess,
 }: MemoComposerProps) {
-  const [content, setContent] = useState('');
-  const [images, setImages] = useState<UploadedImageResponse[]>([]);
+  const [localContent, setLocalContent] = useState('');
+  const [localImages, setLocalImages] = useState<UploadedImageResponse[]>([]);
   const [uploadingCount, setUploadingCount] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -36,13 +56,50 @@ export function MemoComposer({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const isControlled = Boolean(controlledDraft && onDraftChange);
+  const content = isControlled ? controlledDraft!.content : localContent;
+  const images = isControlled ? controlledDraft!.images : localImages;
+  const imagesLenRef = useRef(images.length);
+  imagesLenRef.current = images.length;
+
+  const setDraftContent = (next: SetStateAction<string>) => {
+    if (isControlled && onDraftChange) {
+      onDraftChange((prev) => ({
+        ...prev,
+        content: typeof next === 'function' ? next(prev.content) : next,
+      }));
+    } else {
+      setLocalContent(next);
+    }
+  };
+
+  const setDraftImages = (next: SetStateAction<UploadedImageResponse[]>) => {
+    if (isControlled && onDraftChange) {
+      onDraftChange((prev) => ({
+        ...prev,
+        images: typeof next === 'function' ? next(prev.images) : next,
+      }));
+    } else {
+      setLocalImages(next);
+    }
+  };
+
+  const clearDraft = () => {
+    if (isControlled && onDraftChange) {
+      onDraftChange(() => ({ content: '', images: [] }));
+    } else {
+      setLocalContent('');
+      setLocalImages([]);
+    }
+  };
+
   useEffect(() => {
     if (autoFocus) {
       textareaRef.current?.focus();
     }
   }, [autoFocus]);
 
-  // Auto-grow textarea height smoothly
+  // Auto-grow textarea height immediately without lagged transition
   useEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
@@ -52,7 +109,7 @@ export function MemoComposer({
 
   const handleFiles = async (files: File[]) => {
     if (disabled || files.length === 0) return;
-    const remaining = MAX_MEMO_IMAGES - images.length;
+    const remaining = MAX_MEMO_IMAGES - imagesLenRef.current;
     if (remaining <= 0) {
       setLocalError(`最多附加 ${MAX_MEMO_IMAGES} 张图片`);
       return;
@@ -65,7 +122,7 @@ export function MemoComposer({
     for (const file of toUpload) {
       try {
         const uploaded = await onUploadImage(file);
-        setImages((prev) => [...prev, uploaded]);
+        setDraftImages((prev) => [...prev, uploaded]);
       } catch (err) {
         setLocalError(err instanceof Error ? err.message : '图片上传失败');
       } finally {
@@ -92,7 +149,7 @@ export function MemoComposer({
       void handleFiles(imageFiles);
       return;
     }
-    pasteTaskLink(setContent)(e);
+    pasteTaskLink(setDraftContent)(e);
   };
 
   const canSend =
@@ -105,17 +162,24 @@ export function MemoComposer({
     if (!canSend) return;
     const prevContent = content;
     const prevImages = images;
-    setSubmitting(true);
     setLocalError(null);
-    // Clear composer synchronously in the same render as the optimistic memo insert to prevent post-response layout jump
-    setContent('');
-    setImages([]);
+
+    if (fireAndForget) {
+      // Clear draft synchronously & dismiss sheet immediately; parent handles async failure/recovery safely
+      clearDraft();
+      onSuccess?.();
+      void onSubmit(prevContent.trim(), prevImages);
+      return;
+    }
+
+    setSubmitting(true);
+    clearDraft();
     onSuccess?.();
     try {
       await onSubmit(prevContent.trim(), prevImages);
     } catch (err) {
-      setContent(prevContent);
-      setImages(prevImages);
+      setDraftContent(prevContent);
+      setDraftImages(prevImages);
       setLocalError(err instanceof Error ? err.message : '记录失败，请重试');
     } finally {
       setSubmitting(false);
@@ -131,13 +195,38 @@ export function MemoComposer({
 
   return (
     <div className="composer-card">
+      {failedBanner && (
+        <div className="failed-draft-banner" role="alert">
+          <span>上一条发送失败：{failedBanner.error}</span>
+          <div className="failed-draft-actions">
+            <button
+              type="button"
+              className="link-btn"
+              onClick={failedBanner.onRestore}
+            >
+              <RotateCcw size={13} style={{ marginRight: 3, verticalAlign: '-2px' }} />
+              恢复原草稿
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              style={{ width: 28, height: 28 }}
+              aria-label="忽略失败草稿"
+              onClick={failedBanner.onDismiss}
+            >
+              <X size={14} />
+            </button>
+          </div>
+        </div>
+      )}
+
       <textarea
         ref={textareaRef}
         className="composer-textarea"
         placeholder={disabled ? '离线只读' : placeholder}
         value={content}
         disabled={disabled}
-        onChange={(e) => setContent(e.target.value)}
+        onChange={(e) => setDraftContent(e.target.value)}
         onPaste={handlePaste}
         onKeyDown={handleKeyDown}
         rows={2}
@@ -154,7 +243,7 @@ export function MemoComposer({
                 className="preview-remove"
                 aria-label="移除图片"
                 onClick={() =>
-                  setImages((prev) => prev.filter((item) => item.id !== img.id))
+                  setDraftImages((prev) => prev.filter((item) => item.id !== img.id))
                 }
               >
                 <X size={13} />

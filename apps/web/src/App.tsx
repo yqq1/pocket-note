@@ -348,6 +348,8 @@ export function App() {
                   loading={memosState.loading}
                   isOffline={auth.isOffline}
                   getStableKey={memosState.getStableKey}
+                  isEnteringKey={memosState.isEnteringKey}
+                  onEnterDone={memosState.clearEnteringKey}
                   searchQuery={memosState.searchQuery}
                   onSearchChange={memosState.setSearchQuery}
                   mobileComposerOpen={mobileComposerOpen}
@@ -412,6 +414,8 @@ export function App() {
                 loading={memosState.loading}
                 isOffline={auth.isOffline}
                 getStableKey={memosState.getStableKey}
+                isEnteringKey={memosState.isEnteringKey}
+                onEnterDone={memosState.clearEnteringKey}
                 searchQuery={memosState.searchQuery}
                 onSearchChange={memosState.setSearchQuery}
                 mobileComposerOpen={mobileComposerOpen}
@@ -567,14 +571,13 @@ export function App() {
         onClose={() => setPreviewImageUrl(null)}
       />
 
-      {memosState.pendingUndo && (
-        <UndoToast
-          toastKey={memosState.pendingUndo.memo.id}
-          message="已删除该条随手记"
-          onUndo={() => void memosState.undoDelete()}
-          onDismiss={memosState.dismissUndo}
-        />
-      )}
+      <UndoToast
+        toastKey={memosState.pendingUndo?.memo.id ?? null}
+        expiresAt={memosState.pendingUndo?.expiresAt ?? null}
+        message="已删除该条随手记"
+        onUndo={() => void memosState.undoDelete()}
+        onDismiss={memosState.dismissUndo}
+      />
     </div>
   );
 }

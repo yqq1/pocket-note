@@ -68,11 +68,26 @@ export function useMemos({
   const [searchQuery, setSearchQuery] = useState('');
   const [pendingUndo, setPendingUndo] = useState<PendingUndoMemo | null>(null);
   const undoTimerRef = useRef<number | null>(null);
+  const memosRef = useRef<Memo[]>(memos);
+  memosRef.current = memos;
   // Keep a stable React/FLIP key when an optimistic tempId is replaced by the server UUID
   const stableKeyMapRef = useRef<Map<string, string>>(new Map());
+  // Track only locally created/restored keys that should play enter micro-animation
+  const enteringKeysRef = useRef<Set<string>>(new Set());
+  // Coordinate delete vs rapid undo on the server
+  const inFlightDeletesRef = useRef<Map<string, Promise<void>>>(new Map());
+  const cancelledDeleteIdsRef = useRef<Set<string>>(new Set());
 
   const getStableKey = useCallback((id: string) => {
     return stableKeyMapRef.current.get(id) ?? id;
+  }, []);
+
+  const isEnteringKey = useCallback((stableKey: string) => {
+    return enteringKeysRef.current.has(stableKey);
+  }, []);
+
+  const clearEnteringKey = useCallback((stableKey: string) => {
+    enteringKeysRef.current.delete(stableKey);
   }, []);
 
   const fetchMemos = useCallback(async () => {
@@ -149,7 +164,7 @@ export function useMemos({
         content,
         status: 'normal',
         pinnedAt: null,
-        sortOrder: getMinSortOrder(memos, 'normal'),
+        sortOrder: getMinSortOrder(memosRef.current, 'normal'),
         createdAt: now,
         updatedAt: now,
         images: uploadedImages.map((img, idx) => ({
@@ -158,6 +173,7 @@ export function useMemos({
         })),
       };
 
+      enteringKeysRef.current.add(tempId);
       setMemos((prev) => sortMemos([optimistic, ...prev]));
       setError(null);
 
@@ -177,6 +193,7 @@ export function useMemos({
         onOnline();
         return created;
       } catch (err) {
+        enteringKeysRef.current.delete(tempId);
         setMemos((prev) => prev.filter((m) => m.id !== tempId));
         if (err instanceof ApiError && err.isNetworkError) onOffline();
         setError(err instanceof Error ? err.message : '发送失败');
@@ -235,7 +252,7 @@ export function useMemos({
 
   const deleteMemo = useCallback(
     async (memo: Memo) => {
-      const prevSnapshot = memos;
+      cancelledDeleteIdsRef.current.delete(memo.id);
       setMemos((prev) => prev.filter((m) => m.id !== memo.id));
 
       if (undoTimerRef.current !== null) {
@@ -247,26 +264,40 @@ export function useMemos({
         undoTimerRef.current = null;
       }, UNDO_TOAST_MS);
 
-      try {
-        await api.deleteMemo(memo.id);
-        setMemos((prev) => {
-          void writeCachedMemos(prev);
-          return prev;
-        });
-        onOnline();
-      } catch (err) {
-        setMemos(prevSnapshot);
-        setPendingUndo(null);
-        if (err instanceof ApiError && err.isNetworkError) onOffline();
-        setError(err instanceof Error ? err.message : '删除失败');
-      }
+      const deletePromise = (async () => {
+        try {
+          await api.deleteMemo(memo.id);
+          setMemos((prev) => {
+            void writeCachedMemos(prev);
+            return prev;
+          });
+          onOnline();
+        } catch (err) {
+          if (!cancelledDeleteIdsRef.current.has(memo.id)) {
+            setMemos((prev) => {
+              if (prev.some((m) => m.id === memo.id)) return prev;
+              return sortMemos([memo, ...prev]);
+            });
+          }
+          // Only dismiss toast if it still belongs to the failed item
+          setPendingUndo((cur) => (cur?.memo.id === memo.id ? null : cur));
+          if (err instanceof ApiError && err.isNetworkError) onOffline();
+          setError(err instanceof Error ? err.message : '删除失败');
+        } finally {
+          inFlightDeletesRef.current.delete(memo.id);
+        }
+      })();
+
+      inFlightDeletesRef.current.set(memo.id, deletePromise);
+      await deletePromise;
     },
-    [api, memos, onOnline, onOffline],
+    [api, onOnline, onOffline],
   );
 
   const undoDelete = useCallback(async () => {
     if (!pendingUndo) return;
     const target = pendingUndo.memo;
+    cancelledDeleteIdsRef.current.add(target.id);
     if (undoTimerRef.current !== null) {
       window.clearTimeout(undoTimerRef.current);
       undoTimerRef.current = null;
@@ -274,7 +305,12 @@ export function useMemos({
     setPendingUndo(null);
 
     try {
+      const pendingDelete = inFlightDeletesRef.current.get(target.id);
+      if (pendingDelete) {
+        await pendingDelete;
+      }
       const restored = await api.restoreMemo(target.id);
+      enteringKeysRef.current.add(getStableKey(restored.id));
       setMemos((prev) => {
         const without = prev.filter((m) => m.id !== restored.id);
         const next = sortMemos([restored, ...without]);
@@ -285,7 +321,26 @@ export function useMemos({
     } catch (err) {
       setError(err instanceof Error ? err.message : '撤销失败');
     }
-  }, [api, pendingUndo, onOnline]);
+  }, [api, getStableKey, pendingUndo, onOnline]);
+
+  // Expire undo toast promptly if app returns from background past expiresAt
+  useEffect(() => {
+    if (!pendingUndo) return;
+    const checkExpiry = () => {
+      if (
+        document.visibilityState === 'visible' &&
+        Date.now() >= pendingUndo.expiresAt
+      ) {
+        if (undoTimerRef.current !== null) {
+          window.clearTimeout(undoTimerRef.current);
+          undoTimerRef.current = null;
+        }
+        setPendingUndo(null);
+      }
+    };
+    document.addEventListener('visibilitychange', checkExpiry);
+    return () => document.removeEventListener('visibilitychange', checkExpiry);
+  }, [pendingUndo]);
 
   const dismissUndo = useCallback(() => {
     if (undoTimerRef.current !== null) {
@@ -363,6 +418,8 @@ export function useMemos({
     setSearchQuery,
     pendingUndo,
     getStableKey,
+    isEnteringKey,
+    clearEnteringKey,
     refresh: fetchMemos,
     uploadImage,
     createMemo,

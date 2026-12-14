@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   ChevronDown,
   PenLine,
   Pin,
+  RotateCcw,
   Search,
   Settings,
   Sparkles,
@@ -11,7 +12,7 @@ import {
 import type { Memo, MemoStatus, UploadedImageResponse } from '@pocket-note/shared';
 import { AnimatedOverlay } from '../components/AnimatedOverlay';
 import { MemoCard } from '../components/MemoCard';
-import { MemoComposer } from '../components/MemoComposer';
+import { MemoComposer, type ComposerDraftState } from '../components/MemoComposer';
 import { FlipList } from '../components/FlipList';
 import { useSortableList } from '../hooks/useSortableList';
 
@@ -25,6 +26,8 @@ interface MemosPageProps {
   loading: boolean;
   isOffline: boolean;
   getStableKey: (id: string) => string;
+  isEnteringKey: (stableKey: string) => boolean;
+  onEnterDone: (stableKey: string) => void;
   searchQuery: string;
   onSearchChange: (q: string) => void;
   mobileComposerOpen: boolean;
@@ -53,6 +56,8 @@ export function MemosPage({
   loading,
   isOffline,
   getStableKey,
+  isEnteringKey,
+  onEnterDone,
   searchQuery,
   onSearchChange,
   mobileComposerOpen,
@@ -70,6 +75,45 @@ export function MemosPage({
 }: MemosPageProps) {
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [abandonedExpanded, setAbandonedExpanded] = useState(true);
+  const [mobileDraft, setMobileDraft] = useState<ComposerDraftState>({
+    content: '',
+    images: [],
+  });
+  const mobileDraftRef = useRef(mobileDraft);
+  mobileDraftRef.current = mobileDraft;
+  const [failedMobileDraft, setFailedMobileDraft] = useState<{
+    content: string;
+    images: UploadedImageResponse[];
+    error: string;
+  } | null>(null);
+
+  const handleMobileSubmit = async (
+    content: string,
+    imgs: UploadedImageResponse[],
+  ) => {
+    try {
+      await onCreateMemo(content, imgs);
+    } catch (err) {
+      const errorMsg = err instanceof Error ? err.message : '记录失败，请重试';
+      const hasNewInput =
+        mobileDraftRef.current.content.trim().length > 0 ||
+        mobileDraftRef.current.images.length > 0;
+      if (!hasNewInput) {
+        setMobileDraft({ content, images: imgs });
+      }
+      setFailedMobileDraft({ content, images: imgs, error: errorMsg });
+    }
+  };
+
+  const restoreFailedMobileDraft = () => {
+    if (!failedMobileDraft) return;
+    setMobileDraft({
+      content: failedMobileDraft.content,
+      images: failedMobileDraft.images,
+    });
+    setFailedMobileDraft(null);
+    onSetMobileComposerOpen(true);
+  };
 
   const hasQuery = searchQuery.trim().length > 0;
   const totalVisible =
@@ -210,6 +254,32 @@ export function MemosPage({
           />
         </div>
 
+        {/* Mobile failed draft recovery bar (persists across drawer unmount without clobbering new drafts) */}
+        {failedMobileDraft && !mobileComposerOpen && (
+          <div className="failed-draft-banner mobile-only" role="alert">
+            <span>发送失败，原草稿已暂存</span>
+            <div className="failed-draft-actions">
+              <button
+                type="button"
+                className="link-btn"
+                onClick={restoreFailedMobileDraft}
+              >
+                <RotateCcw size={13} style={{ marginRight: 3, verticalAlign: '-2px' }} />
+                恢复编辑
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
+                style={{ width: 28, height: 28 }}
+                aria-label="丢弃失败草稿"
+                onClick={() => setFailedMobileDraft(null)}
+              >
+                <X size={14} />
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Feed */}
         {loading && allCount === 0 ? (
           <div className="skeleton-list" aria-label="正在加载记录">
@@ -248,6 +318,8 @@ export function MemosPage({
                         key={skey}
                         flipId={skey}
                         sortId={memo.id}
+                        animateEnter={isEnteringKey(skey)}
+                        onEnterDone={() => onEnterDone(skey)}
                         canDrag={canDrag}
                         dragTouchProps={pinnedSort.getCardTouchProps(memo.id)}
                         dragHandleProps={pinnedSort.getHandleMouseProps(memo.id)}
@@ -278,6 +350,8 @@ export function MemosPage({
                         key={skey}
                         flipId={skey}
                         sortId={memo.id}
+                        animateEnter={isEnteringKey(skey)}
+                        onEnterDone={() => onEnterDone(skey)}
                         canDrag={canDrag}
                         dragTouchProps={normalSort.getCardTouchProps(memo.id)}
                         dragHandleProps={normalSort.getHandleMouseProps(memo.id)}
@@ -326,6 +400,8 @@ export function MemosPage({
                             key={skey}
                             flipId={skey}
                             sortId={memo.id}
+                            animateEnter={isEnteringKey(skey)}
+                            onEnterDone={() => onEnterDone(skey)}
                             canDrag={canDrag}
                             dragTouchProps={abandonedSort.getCardTouchProps(
                               memo.id,
@@ -379,10 +455,20 @@ export function MemosPage({
             disabled={isOffline}
             autoFocus={mobileComposerOpen}
             placeholder="记点什么..."
+            controlledDraft={mobileDraft}
+            onDraftChange={setMobileDraft}
+            fireAndForget
+            failedBanner={
+              failedMobileDraft
+                ? {
+                    error: failedMobileDraft.error,
+                    onRestore: restoreFailedMobileDraft,
+                    onDismiss: () => setFailedMobileDraft(null),
+                  }
+                : null
+            }
             onUploadImage={onUploadImage}
-            onSubmit={async (content, imgs) => {
-              await onCreateMemo(content, imgs);
-            }}
+            onSubmit={handleMobileSubmit}
             onSuccess={() => onSetMobileComposerOpen(false)}
           />
         </div>

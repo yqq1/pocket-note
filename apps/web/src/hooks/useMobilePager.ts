@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { findTouchById, gestureCoordinator } from '../lib/gesture-coordinator';
 
 const MOBILE_MQ = '(max-width: 767px)';
 const EDGE_GUARD_PX = 20;
@@ -34,7 +35,7 @@ interface UseMobilePagerOptions {
 }
 
 function isInteractiveInput(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
+  if (!(target instanceof Element)) return false;
   return Boolean(
     target.closest('input, textarea, select, [contenteditable="true"]'),
   );
@@ -84,12 +85,44 @@ export function useMobilePager({
 
     let tracking = false;
     let direction: 'none' | 'horizontal' | 'vertical' = 'none';
+    let activeTouchId: number | null = null;
     let startX = 0;
     let startY = 0;
     let startTime = 0;
     let width = 1;
     let rafId = 0;
     let pendingDx = 0;
+
+    const resetVisualState = (targetIndex: 0 | 1) => {
+      const track = trackRef.current;
+      const dots = dotsRef.current;
+      track?.classList.remove('is-dragging');
+      dots?.classList.remove('is-dragging');
+      if (track) {
+        track.style.transform = `translate3d(${targetIndex === 0 ? '0%' : '-50%'}, 0, 0)`;
+      }
+      if (dots) {
+        dots.style.setProperty('--pager-progress', String(targetIndex));
+      }
+    };
+
+    const cancelActiveDrag = () => {
+      const hadHorizontal = direction === 'horizontal';
+      tracking = false;
+      direction = 'none';
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      if (activeTouchId !== null) {
+        gestureCoordinator.release('pager', activeTouchId);
+        gestureCoordinator.release('scroll', activeTouchId);
+      }
+      activeTouchId = null;
+      if (hadHorizontal) {
+        resetVisualState(activeIndexRef.current);
+      }
+    };
 
     const applyDragFrame = (dx: number) => {
       const track = trackRef.current;
@@ -123,10 +156,12 @@ export function useMobilePager({
 
     const onTouchStart = (e: TouchEvent) => {
       if (e.touches.length !== 1) {
-        if (tracking) finishDrag(e);
+        if (tracking) cancelActiveDrag();
         return;
       }
-      if (disabledRef.current) return;
+      if (disabledRef.current || gestureCoordinator.isOwnedByOther('pager')) {
+        return;
+      }
       const touch = e.touches[0];
       if (!touch) return;
 
@@ -139,6 +174,7 @@ export function useMobilePager({
 
       tracking = true;
       direction = 'none';
+      activeTouchId = touch.identifier;
       startX = touch.clientX;
       startY = touch.clientY;
       startTime = e.timeStamp;
@@ -147,9 +183,20 @@ export function useMobilePager({
     };
 
     const onTouchMove = (e: TouchEvent) => {
-      if (!tracking || e.touches.length !== 1) return;
-      const touch = e.touches[0];
-      if (!touch) return;
+      if (!tracking) return;
+      if (
+        e.touches.length !== 1 ||
+        disabledRef.current ||
+        gestureCoordinator.isOwnedByOther('pager')
+      ) {
+        cancelActiveDrag();
+        return;
+      }
+      const touch = findTouchById(e.touches, activeTouchId);
+      if (!touch) {
+        cancelActiveDrag();
+        return;
+      }
 
       const dx = touch.clientX - startX;
       const dy = touch.clientY - startY;
@@ -162,10 +209,15 @@ export function useMobilePager({
           return;
         }
         if (Math.abs(dx) > Math.abs(dy) * 1.25) {
+          if (!gestureCoordinator.claim('pager', activeTouchId!)) {
+            cancelActiveDrag();
+            return;
+          }
           direction = 'horizontal';
           trackRef.current?.classList.add('is-dragging');
           dotsRef.current?.classList.add('is-dragging');
         } else {
+          gestureCoordinator.claim('scroll', activeTouchId!);
           direction = 'vertical';
           tracking = false;
           return;
@@ -180,6 +232,13 @@ export function useMobilePager({
         if (rafId === 0) {
           rafId = window.requestAnimationFrame(() => {
             rafId = 0;
+            if (
+              !tracking ||
+              disabledRef.current ||
+              gestureCoordinator.isOwnedByOther('pager')
+            ) {
+              return;
+            }
             applyDragFrame(pendingDx);
           });
         }
@@ -187,38 +246,40 @@ export function useMobilePager({
     };
 
     const finishDrag = (e: TouchEvent) => {
-      if (!tracking) return;
+      const touchId = activeTouchId;
+      if (touchId !== null) {
+        gestureCoordinator.release('pager', touchId);
+        gestureCoordinator.release('scroll', touchId);
+      }
+      if (!tracking) {
+        activeTouchId = null;
+        return;
+      }
       tracking = false;
+      activeTouchId = null;
       if (rafId !== 0) {
         window.cancelAnimationFrame(rafId);
         rafId = 0;
       }
 
       const baseIndex = activeIndexRef.current;
-      const end = e.changedTouches[0];
+      const end =
+        findTouchById(e.changedTouches, touchId) ?? e.changedTouches[0];
       const dx = end ? end.clientX - startX : pendingDx;
       const dy = end ? end.clientY - startY : 0;
       const distance = baseIndex === 0 ? -dx : dx;
       const elapsed = Math.max(1, e.timeStamp - startTime);
       const threshold = Math.min(MAX_SNAP_DISTANCE_PX, width * SNAP_DISTANCE_RATIO);
       const flick = distance >= MIN_FLICK_PX && distance / elapsed >= SNAP_VELOCITY_PX_PER_MS;
-      const shouldSwitch = e.type === 'touchend' && !disabledRef.current &&
-        distance > Math.abs(dy) * 1.25 && (distance >= threshold || flick);
+      const shouldSwitch =
+        e.type === 'touchend' &&
+        !disabledRef.current &&
+        distance > Math.abs(dy) * 1.25 &&
+        (distance >= threshold || flick);
       const targetIndex = shouldSwitch ? (baseIndex === 0 ? 1 : 0) : baseIndex;
       direction = 'none';
 
-      const track = trackRef.current;
-      const dots = dotsRef.current;
-      track?.classList.remove('is-dragging');
-      dots?.classList.remove('is-dragging');
-
-      // Snap smoothly to target resting state
-      if (track) {
-        track.style.transform = `translate3d(${targetIndex === 0 ? '0%' : '-50%'}, 0, 0)`;
-      }
-      if (dots) {
-        dots.style.setProperty('--pager-progress', String(targetIndex));
-      }
+      resetVisualState(targetIndex);
 
       if (targetIndex !== baseIndex) {
         onChangeRef.current(targetIndex);
@@ -231,7 +292,7 @@ export function useMobilePager({
     viewport.addEventListener('touchcancel', finishDrag, { passive: true });
 
     return () => {
-      if (rafId !== 0) window.cancelAnimationFrame(rafId);
+      cancelActiveDrag();
       viewport.removeEventListener('touchstart', onTouchStart);
       viewport.removeEventListener('touchmove', onTouchMove);
       viewport.removeEventListener('touchend', finishDrag);

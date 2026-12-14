@@ -58,8 +58,10 @@ textarea::placeholder {
   opacity: 1;
 }
 
-a:hover {
-  opacity: 0.82;
+@media (hover: hover) and (pointer: fine) {
+  a:hover {
+    opacity: 0.82;
+  }
 }
 
 :focus-visible {
@@ -166,12 +168,13 @@ a:hover {
   color: var(--accent-fg);
   font-size: 14px;
   font-weight: 500;
-  transition: background-color var(--duration-fast) var(--ease-out),
-    transform var(--duration-press) var(--ease-spring-pop);
+  transition: background-color var(--duration-fast) var(--ease-feedback),
+    transform var(--duration-release) var(--ease-feedback);
 }
 
 .btn-primary:active:not(:disabled) {
-  transform: scale(0.965);
+  transform: scale(0.985);
+  transition-duration: var(--duration-press);
 }
 
 .btn-primary:disabled {
@@ -210,12 +213,13 @@ a:hover {
   color: var(--text-primary);
   font-size: 13px;
   font-weight: 500;
-  transition: background-color var(--duration-fast) var(--ease-out),
-    transform var(--duration-press) var(--ease-spring-pop);
+  transition: background-color var(--duration-fast) var(--ease-feedback),
+    transform var(--duration-release) var(--ease-feedback);
 }
 
 .btn-secondary:active:not(:disabled) {
-  transform: scale(0.97);
+  transform: scale(0.985);
+  transition-duration: var(--duration-press);
 }
 
 .btn-ghost {
@@ -349,9 +353,9 @@ a:hover {
   color: var(--text-secondary);
   font-size: 14px;
   font-weight: 500;
-  transition: background-color var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out),
-    transform var(--duration-press) var(--ease-spring-pop);
+  transition: background-color var(--duration-fast) var(--ease-feedback),
+    color var(--duration-fast) var(--ease-feedback),
+    transform var(--duration-release) var(--ease-feedback);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -362,7 +366,8 @@ a:hover {
 }
 
 .nav-item:active {
-  transform: scale(0.98);
+  transform: scale(0.985);
+  transition-duration: var(--duration-press);
 }
 
 .nav-item.active {
@@ -549,13 +554,14 @@ a:hover {
   align-items: center;
   justify-content: center;
   color: var(--text-secondary);
-  transition: background-color var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out),
-    transform var(--duration-press) var(--ease-spring-pop);
+  transition: background-color var(--duration-fast) var(--ease-feedback),
+    color var(--duration-fast) var(--ease-feedback),
+    transform var(--duration-release) var(--ease-feedback);
 }
 
 .icon-btn:active:not(:disabled) {
-  transform: scale(0.91);
+  transform: scale(0.96);
+  transition-duration: var(--duration-press);
 }
 
 .icon-btn.active {
@@ -588,13 +594,13 @@ a:hover {
   padding: 14px 16px 12px;
   margin-bottom: 24px;
   box-shadow: var(--shadow-card);
-  transition: border-color var(--duration-fast) var(--ease-out),
-    box-shadow var(--duration-base) var(--ease-out);
+  transition: border-color var(--duration-fast) var(--ease-feedback),
+    box-shadow var(--duration-fast) var(--ease-feedback);
 }
 
 .composer-card:focus-within {
   border-color: var(--accent-bg);
-  box-shadow: 0 4px 18px -6px rgba(15, 118, 110, 0.14);
+  box-shadow: 0 3px 12px -5px rgba(15, 118, 110, 0.12);
 }
 
 .composer-textarea {
@@ -727,11 +733,11 @@ a:hover {
 @keyframes memo-enter {
   from {
     opacity: 0;
-    transform: translateY(-6px);
+    transform: translate3d(0, -4px, 0);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
   }
 }
 
@@ -743,11 +749,14 @@ a:hover {
   border: 1px solid var(--border-hairline);
   box-shadow: var(--shadow-card);
   position: relative;
-  animation: memo-enter var(--duration-base) var(--ease-enter);
-  transition: background-color var(--duration-fast) var(--ease-out),
-    border-color var(--duration-fast) var(--ease-out),
-    box-shadow var(--duration-fast) var(--ease-out),
-    opacity var(--duration-base) var(--ease-out);
+  transition: background-color var(--duration-fast) var(--ease-feedback),
+    border-color var(--duration-fast) var(--ease-feedback),
+    box-shadow var(--duration-fast) var(--ease-feedback),
+    opacity var(--duration-fast) var(--ease-feedback);
+}
+
+.memo-row.is-entering {
+  animation: memo-enter var(--duration-fast) var(--ease-feedback);
 }
 
 [data-theme='dark'] .memo-row {
@@ -767,11 +776,11 @@ a:hover {
 @keyframes view-enter {
   from {
     opacity: 0;
-    transform: translateY(5px);
+    transform: translate3d(0, 3px, 0);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
   }
 }
 
@@ -781,7 +790,7 @@ a:hover {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  animation: view-enter 210ms var(--ease-enter);
+  animation: view-enter 160ms var(--ease-feedback);
 }
 
 @keyframes skeleton-pulse {
@@ -810,16 +819,20 @@ a:hover {
 
 .memo-row.exiting {
   opacity: 0 !important;
-  transform: translate3d(14px, 0, 0) scale(0.98);
+  transform: translate3d(0, -4px, 0);
   pointer-events: none;
-  transition: opacity var(--duration-exit) var(--ease-exit),
-    transform var(--duration-exit) var(--ease-exit);
+  transition: opacity 120ms var(--ease-exit),
+    transform 120ms var(--ease-exit);
 }
 
 .memo-row.pinned {
   background: var(--pinned-bg);
   border: 1px solid var(--accent-border);
   box-shadow: none;
+}
+
+.expandable-body {
+  display: block;
 }
 
 .text-preview {
@@ -1063,9 +1076,9 @@ a:hover {
   background: var(--bg-elevated);
   border: 1px solid var(--border-hairline);
   cursor: pointer;
-  transition: background-color var(--duration-fast) var(--ease-out),
-    border-color var(--duration-fast) var(--ease-out),
-    transform var(--duration-press) var(--ease-spring-pop);
+  transition: background-color var(--duration-fast) var(--ease-feedback),
+    border-color var(--duration-fast) var(--ease-feedback),
+    transform var(--duration-release) var(--ease-feedback);
 }
 
 [data-theme='dark'] .checklist-summary-item {
@@ -1080,7 +1093,8 @@ a:hover {
 }
 
 .checklist-summary-item:active {
-  transform: scale(0.985);
+  transform: scale(0.995);
+  transition-duration: var(--duration-press);
 }
 
 .checklist-summary-item.active {
@@ -1158,43 +1172,12 @@ a:hover {
   margin-top: 12px;
 }
 
-@keyframes progress-sheen {
+@keyframes badge-fade {
   from {
-    transform: translateX(-100%);
-    opacity: 0.9;
+    opacity: 0;
   }
   to {
-    transform: translateX(120%);
-    opacity: 0;
-  }
-}
-
-.progress-track.completed::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.55) 50%,
-    transparent 100%
-  );
-  animation: progress-sheen 680ms var(--ease-enter) forwards;
-  pointer-events: none;
-}
-
-@keyframes badge-pop {
-  0% {
-    opacity: 0;
-    transform: scale(0.88);
-  }
-  65% {
     opacity: 1;
-    transform: scale(1.04);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1);
   }
 }
 
@@ -1204,7 +1187,10 @@ a:hover {
   gap: 5px;
   color: var(--accent-text);
   font-weight: 600;
-  animation: badge-pop 280ms var(--ease-spring-pop);
+}
+
+.completion-badge.just-completed {
+  animation: badge-fade 160ms var(--ease-feedback);
 }
 
 .progress-fill {
@@ -1213,7 +1199,7 @@ a:hover {
   border-radius: var(--radius-full);
   background: var(--accent-bg);
   transform-origin: left center;
-  transition: transform 560ms var(--ease-enter);
+  transition: transform 220ms var(--ease-enter);
 }
 
 /* Checklist detail canvas */
@@ -1370,46 +1356,50 @@ a:hover {
   justify-content: center;
   color: var(--accent-fg);
   background: transparent;
-  transition: background var(--duration-fast) var(--ease-out),
-    border-color var(--duration-fast) var(--ease-out),
-    transform var(--duration-fast) var(--ease-out);
+  transition: background-color 120ms var(--ease-feedback),
+    border-color 120ms var(--ease-feedback),
+    transform 140ms var(--ease-feedback);
 }
 
 .check-toggle-btn:active .check-box {
-  transform: scale(0.9);
+  transform: scale(0.94);
+  transition-duration: var(--duration-press);
 }
 
-@keyframes check-pop {
+@keyframes check-pop-subtle {
   0% {
-    transform: scale(0.82);
+    transform: scale(0.94);
   }
-  58% {
-    transform: scale(1.1);
+  60% {
+    transform: scale(1.025);
   }
   100% {
     transform: scale(1);
   }
 }
 
-@keyframes check-stroke {
-  from {
-    stroke-dashoffset: 24;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
 .check-box.checked {
   background: var(--accent-bg);
   border-color: var(--accent-bg);
-  animation: check-pop 270ms var(--ease-spring-pop);
+}
+
+.check-box.checked.just-toggled {
+  animation: check-pop-subtle 180ms var(--ease-spring-pop);
 }
 
 .check-mark-path {
   stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  opacity: 0;
+  transition: stroke-dashoffset 100ms var(--ease-feedback),
+    opacity 80ms var(--ease-feedback);
+}
+
+.check-box.checked .check-mark-path {
   stroke-dashoffset: 0;
-  animation: check-stroke 200ms var(--ease-enter);
+  opacity: 1;
+  transition: stroke-dashoffset 140ms var(--ease-feedback),
+    opacity 90ms var(--ease-feedback);
 }
 
 .check-item-body {
@@ -1557,7 +1547,11 @@ a:hover {
   padding: 20px;
   overscroll-behavior: contain;
   opacity: 0;
-  transition: opacity var(--duration-base) var(--ease-enter);
+  transition: opacity 180ms var(--ease-enter);
+}
+
+.modal-backdrop[data-superseded='true'] {
+  background: transparent;
 }
 
 .modal-backdrop[data-state='open'] {
@@ -1567,7 +1561,7 @@ a:hover {
 .modal-backdrop[data-state='closing'] {
   opacity: 0;
   pointer-events: none;
-  transition: opacity var(--duration-exit) var(--ease-exit);
+  transition: opacity 140ms var(--ease-exit);
 }
 
 .modal-panel {
@@ -1582,21 +1576,21 @@ a:hover {
   overflow-y: auto;
   overscroll-behavior: contain;
   opacity: 0;
-  transform: translateY(12px) scale(0.96);
-  transition: opacity var(--duration-base) var(--ease-enter),
-    transform var(--duration-sheet) var(--ease-spring-pop);
+  transform: translate3d(0, 8px, 0) scale(0.985);
+  transition: opacity 220ms var(--ease-enter),
+    transform 220ms var(--ease-enter);
 }
 
 .modal-backdrop[data-state='open'] .modal-panel {
   opacity: 1;
-  transform: translateY(0) scale(1);
+  transform: translate3d(0, 0, 0) scale(1);
 }
 
 .modal-backdrop[data-state='closing'] .modal-panel {
   opacity: 0;
-  transform: translateY(8px) scale(0.975);
-  transition: opacity var(--duration-exit) var(--ease-exit),
-    transform var(--duration-exit) var(--ease-exit);
+  transform: translate3d(0, 5px, 0) scale(0.99);
+  transition: opacity 150ms var(--ease-exit),
+    transform 150ms var(--ease-exit);
 }
 
 .modal-header {
@@ -1648,7 +1642,7 @@ a:hover {
   justify-content: center;
   padding: 24px;
   opacity: 0;
-  transition: opacity var(--duration-base) var(--ease-enter);
+  transition: opacity 200ms var(--ease-enter);
 }
 
 .lightbox-backdrop[data-state='open'] {
@@ -1658,7 +1652,7 @@ a:hover {
 .lightbox-backdrop[data-state='closing'] {
   opacity: 0;
   pointer-events: none;
-  transition: opacity var(--duration-exit) var(--ease-exit);
+  transition: opacity 140ms var(--ease-exit);
 }
 
 .lightbox-img {
@@ -1666,8 +1660,8 @@ a:hover {
   max-height: 88vh;
   border-radius: var(--radius-sm);
   object-fit: contain;
-  transform: scale(0.96);
-  transition: transform var(--duration-base) var(--ease-enter);
+  transform: scale(0.985);
+  transition: transform 200ms var(--ease-enter);
 }
 
 .lightbox-backdrop[data-state='open'] .lightbox-img {
@@ -1675,8 +1669,8 @@ a:hover {
 }
 
 .lightbox-backdrop[data-state='closing'] .lightbox-img {
-  transform: scale(0.97);
-  transition: transform var(--duration-exit) var(--ease-exit);
+  transform: scale(0.985);
+  transition: transform 140ms var(--ease-exit);
 }
 
 .lightbox-close {
@@ -1696,11 +1690,11 @@ a:hover {
 @keyframes toast-enter {
   from {
     opacity: 0;
-    transform: translate(-50%, 16px) scale(0.96);
+    transform: translate(-50%, 8px);
   }
   to {
     opacity: 1;
-    transform: translate(-50%, 0) scale(1);
+    transform: translate(-50%, 0);
   }
 }
 
@@ -1733,7 +1727,15 @@ a:hover {
   white-space: nowrap;
   box-shadow: var(--shadow-float);
   overflow: hidden;
-  animation: toast-enter 280ms var(--ease-spring-pop);
+  animation: toast-enter 160ms var(--ease-enter);
+  transition: opacity 120ms var(--ease-exit),
+    transform 120ms var(--ease-exit);
+}
+
+.undo-toast[data-state='closing'] {
+  opacity: 0;
+  transform: translate(-50%, 6px);
+  pointer-events: none;
 }
 
 .undo-toast-msg {
@@ -1750,7 +1752,7 @@ a:hover {
   height: 3px;
   background: var(--accent-bg);
   transform-origin: left center;
-  animation: toast-countdown 5000ms linear forwards;
+  animation: toast-countdown var(--toast-duration, 5000ms) linear forwards;
 }
 
 [data-theme='dark'] .undo-toast {
@@ -1995,9 +1997,9 @@ a:hover {
     justify-content: center;
     box-shadow: 0 8px 22px -6px rgba(15, 118, 110, 0.55),
       0 2px 6px rgba(0, 0, 0, 0.14);
-    transition: transform var(--duration-press) var(--ease-spring-pop),
-      box-shadow var(--duration-fast) var(--ease-out),
-      opacity var(--duration-fast) var(--ease-out);
+    transition: transform var(--duration-release) var(--ease-feedback),
+      box-shadow var(--duration-fast) var(--ease-feedback),
+      opacity var(--duration-fast) var(--ease-feedback);
   }
 
   [data-theme='dark'] .mobile-fab-btn {
@@ -2007,7 +2009,25 @@ a:hover {
   }
 
   .mobile-fab-btn:active:not(:disabled) {
-    transform: scale(0.91);
+    transform: scale(0.955);
+    transition-duration: var(--duration-press);
+  }
+
+  .btn-primary:active:not(:disabled),
+  .btn-secondary:active:not(:disabled) {
+    transform: scale(0.975);
+  }
+
+  .icon-btn:active:not(:disabled) {
+    transform: scale(0.94);
+  }
+
+  .checklist-summary-item:active {
+    transform: scale(0.99);
+  }
+
+  .check-toggle-btn:active .check-box {
+    transform: scale(0.92);
   }
 
   .mobile-fab-btn:disabled {
@@ -2074,15 +2094,19 @@ a:hover {
     max-width: 100%;
     border-radius: 20px 20px 0 0;
     padding: 20px 18px calc(20px + var(--safe-bottom));
-    transform: translateY(28px);
+    transform: translate3d(0, 20px, 0);
+    transition: opacity 240ms var(--ease-enter),
+      transform 240ms var(--ease-enter);
   }
 
   .modal-backdrop[data-state='open'] .modal-panel {
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
   }
 
   .modal-backdrop[data-state='closing'] .modal-panel {
-    transform: translateY(20px);
+    transform: translate3d(0, 16px, 0);
+    transition: opacity 160ms var(--ease-exit),
+      transform 160ms var(--ease-exit);
   }
 
   input[type='text'],
@@ -2314,7 +2338,7 @@ body.is-sorting-drag {
 }
 
 .is-sorting-sibling {
-  transition: transform 220ms var(--ease-enter);
+  transition: transform 180ms var(--ease-enter);
   will-change: transform;
 }
 
@@ -2325,29 +2349,51 @@ body.is-sorting-drag {
   will-change: transform;
 }
 
+.failed-draft-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border-radius: var(--radius-md);
+  background: var(--danger-soft);
+  color: var(--danger-text);
+  font-size: 13px;
+}
+
+.failed-draft-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
 /* Recipe #5: True prefers-reduced-motion — strip movement/scale/loops, keep gentle opacity fade */
 @media (prefers-reduced-motion: reduce) {
-  .memo-row,
+  .memo-row.is-entering,
   .view-stage,
   .mobile-stack-push,
   .mobile-stack-pop,
-  .check-box.checked,
-  .check-mark-path,
-  .completion-badge,
+  .check-box.checked.just-toggled,
+  .completion-badge.just-completed,
   .skeleton-block,
   .undo-toast,
   .spin {
     animation: none;
   }
 
-  .progress-track.completed::after,
+  .skeleton-block {
+    opacity: 0.65;
+  }
+
   .undo-toast-bar {
     display: none;
   }
 
   .memo-row.exiting {
     transform: none;
-    transition: opacity 150ms ease;
+    transition: opacity 120ms ease;
   }
 
   .modal-panel,
@@ -2357,12 +2403,17 @@ body.is-sorting-drag {
   .lightbox-backdrop[data-state='open'] .lightbox-img,
   .lightbox-backdrop[data-state='closing'] .lightbox-img {
     transform: none;
-    transition: opacity 150ms ease;
+    transition: opacity 120ms ease;
   }
 
   .modal-backdrop,
-  .lightbox-backdrop {
-    transition: opacity 150ms ease;
+  .lightbox-backdrop,
+  .undo-toast {
+    transition: opacity 120ms ease;
+  }
+
+  .undo-toast[data-state='closing'] {
+    transform: translate(-50%, 0);
   }
 
   .btn-primary:active:not(:disabled),
@@ -2380,12 +2431,14 @@ body.is-sorting-drag {
   .pager-dot,
   .pager-dot::after,
   .abandoned-chevron,
-  .is-sorting-sibling {
+  .is-sorting-sibling,
+  .check-box,
+  .check-mark-path {
     transition: none;
   }
 
   .abandoned-collapse {
-    transition: opacity 150ms ease;
+    transition: opacity 140ms ease;
   }
 
   .progress-fill {

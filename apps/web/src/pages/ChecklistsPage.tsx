@@ -102,6 +102,11 @@ export function ChecklistsPage({
   const [mobileItemNote, setMobileItemNote] = useState('');
   const mobileItemInputRef = useRef<HTMLInputElement>(null);
 
+  const [justToggledId, setJustToggledId] = useState<string | null>(null);
+  const [justCompletedId, setJustCompletedId] = useState<string | null>(null);
+  const togglePulseTimerRef = useRef<number | null>(null);
+  const completeBadgeTimerRef = useRef<number | null>(null);
+
   const activeChecklist =
     checklists.find((c) => c.id === selectedId) ?? checklists[0] ?? null;
 
@@ -127,7 +132,54 @@ export function ChecklistsPage({
     setRenaming(false);
     setConfirmDeleteList(false);
     setEditingItemId(null);
+    setJustToggledId(null);
+    setJustCompletedId(null);
   }, [activeChecklist?.id]);
+
+  useEffect(() => {
+    return () => {
+      if (togglePulseTimerRef.current !== null) {
+        window.clearTimeout(togglePulseTimerRef.current);
+      }
+      if (completeBadgeTimerRef.current !== null) {
+        window.clearTimeout(completeBadgeTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleUserToggleItem = (
+    checklist: Checklist,
+    item: ChecklistItem,
+    nextChecked: boolean,
+  ) => {
+    if (isOffline) return;
+    if (nextChecked) {
+      setJustToggledId(item.id);
+      if (togglePulseTimerRef.current !== null) {
+        window.clearTimeout(togglePulseTimerRef.current);
+      }
+      togglePulseTimerRef.current = window.setTimeout(() => {
+        setJustToggledId((cur) => (cur === item.id ? null : cur));
+      }, 220);
+
+      const willCompleteAll =
+        checklist.totalCount > 0 &&
+        checklist.checkedCount < checklist.totalCount &&
+        checklist.checkedCount + 1 === checklist.totalCount;
+      if (willCompleteAll) {
+        setJustCompletedId(checklist.id);
+        if (completeBadgeTimerRef.current !== null) {
+          window.clearTimeout(completeBadgeTimerRef.current);
+        }
+        completeBadgeTimerRef.current = window.setTimeout(() => {
+          setJustCompletedId((cur) => (cur === checklist.id ? null : cur));
+        }, 300);
+      }
+    } else {
+      setJustCompletedId((cur) => (cur === checklist.id ? null : cur));
+    }
+    void onToggleItem(checklist.id, item.id, nextChecked);
+  };
 
   const handleCreateList = async (e: FormEvent) => {
     e.preventDefault();
@@ -470,7 +522,9 @@ export function ChecklistsPage({
 
                 <div className="detail-progress-meta tabular" style={{ marginTop: 12 }}>
                   {isAllDone ? (
-                    <span className="completion-badge">
+                    <span
+                      className={`completion-badge ${justCompletedId === activeChecklist.id ? 'just-completed' : ''}`}
+                    >
                       <CheckCircle2 size={15} />
                       全部已确认（{activeChecklist.totalCount}/{activeChecklist.totalCount}）
                     </span>
@@ -532,34 +586,32 @@ export function ChecklistsPage({
                             aria-checked={item.checked}
                             aria-label={`标记「${item.title}」为${item.checked ? '未完成' : '已完成'}`}
                             onClick={() =>
-                              void onToggleItem(
-                                activeChecklist.id,
-                                item.id,
+                              handleUserToggleItem(
+                                activeChecklist,
+                                item,
                                 !item.checked,
                               )
                             }
                           >
                             <span
-                              className={`check-box ${item.checked ? 'checked' : ''}`}
+                              className={`check-box ${item.checked ? 'checked' : ''} ${justToggledId === item.id ? 'just-toggled' : ''}`}
                             >
-                              {item.checked && (
-                                <svg
-                                  width="14"
-                                  height="14"
-                                  viewBox="0 0 16 16"
-                                  fill="none"
-                                  aria-hidden="true"
-                                >
-                                  <path
-                                    className="check-mark-path"
-                                    d="M3.2 8.4L6.6 11.8L12.8 4.8"
-                                    stroke="currentColor"
-                                    strokeWidth="2.4"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                  />
-                                </svg>
-                              )}
+                              <svg
+                                width="14"
+                                height="14"
+                                viewBox="0 0 16 16"
+                                fill="none"
+                                aria-hidden="true"
+                              >
+                                <path
+                                  className="check-mark-path"
+                                  d="M3.2 8.4L6.6 11.8L12.8 4.8"
+                                  stroke="currentColor"
+                                  strokeWidth="2.4"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                />
+                              </svg>
                             </span>
                           </button>
 
@@ -621,9 +673,9 @@ export function ChecklistsPage({
                                 className="check-item-body"
                                 onClick={() => {
                                   if (!isOffline) {
-                                    void onToggleItem(
-                                      activeChecklist.id,
-                                      item.id,
+                                    handleUserToggleItem(
+                                      activeChecklist,
+                                      item,
                                       !item.checked,
                                     );
                                   }
