@@ -1,16 +1,44 @@
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { prefersReducedMotion } from '../hooks/useReducedMotion';
 
-const EXPAND_DURATION_MS = 220;
-const COLLAPSE_DURATION_MS = 180;
-const EASE_ENTER = 'cubic-bezier(0.22, 1, 0.36, 1)';
-const EASE_FEEDBACK = 'cubic-bezier(0.2, 0, 0, 1)';
+const EASE_EXPAND = 'cubic-bezier(0.32, 0.08, 0.24, 1)';
+const EASE_COLLAPSE = 'cubic-bezier(0.3, 0, 0.25, 1)';
+
+function releaseHeight(wrapper: HTMLElement) {
+  wrapper.style.height = '';
+  wrapper.style.overflow = '';
+}
+
+// Use the same eased progress for scroll and height so the next row never doubles back.
+function followCollapse(wrapper: HTMLElement, distance: number, anim: Animation) {
+  const pane = wrapper.closest<HTMLElement>(
+    '.memos-scroll, .checklist-detail-scroll',
+  );
+  if (!pane) return;
+  const hidden =
+    pane.getBoundingClientRect().top - wrapper.getBoundingClientRect().top;
+  if (hidden <= 0) return;
+
+  // Native anchoring can otherwise move the focused toggle a second time.
+  const anchor = pane.style.overflowAnchor;
+  pane.style.overflowAnchor = 'none';
+  const start = pane.scrollTop;
+  const shift = Math.min(hidden + 16, distance, start);
+  let previous = start;
+  let frame = 0;
+  const follow = () => {
+    if (Math.abs(pane.scrollTop - previous) > 1) return;
+    const progress = anim.effect?.getComputedTiming().progress ?? 1;
+    previous = start - shift * progress;
+    pane.scrollTop = previous;
+    if (progress < 1) frame = requestAnimationFrame(follow);
+  };
+  frame = requestAnimationFrame(follow);
+  return () => {
+    cancelAnimationFrame(frame);
+    pane.style.overflowAnchor = anchor;
+  };
+}
 
 export function ExpandableText({ children }: { children: ReactNode }) {
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -20,22 +48,21 @@ export function ExpandableText({ children }: { children: ReactNode }) {
   const [clampApplied, setClampApplied] = useState(true);
   const [overflow, setOverflow] = useState(false);
 
-  const animatingRef = useRef(false);
-  const animRef = useRef<Animation | null>(null);
   const pendingStartHeightRef = useRef<number | null>(null);
 
   useLayoutEffect(() => {
     const el = contentRef.current;
-    if (!el || expanded || !clampApplied || animatingRef.current) return;
+    if (!el || !clampApplied) return;
+    // Keep the final height until React has committed the four-line clamp.
+    if (wrapperRef.current) releaseHeight(wrapperRef.current);
     const measure = () => {
-      if (animatingRef.current) return;
       setOverflow(el.scrollHeight > el.clientHeight + 1);
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [children, expanded, clampApplied]);
+  }, [children, clampApplied]);
 
   useLayoutEffect(() => {
     const startHeight = pendingStartHeightRef.current;
@@ -44,89 +71,53 @@ export function ExpandableText({ children }: { children: ReactNode }) {
     if (startHeight === null || !wrapper || !content) return;
     pendingStartHeightRef.current = null;
 
-    let targetHeight: number;
-    if (expanded) {
-      targetHeight = content.scrollHeight;
-    } else {
-      content.classList.add('text-preview');
-      targetHeight = content.getBoundingClientRect().height;
-      content.classList.remove('text-preview');
-    }
+    if (!expanded) content.classList.add('text-preview');
+    const targetHeight = content.getBoundingClientRect().height;
+    if (!expanded) content.classList.remove('text-preview');
 
-    if (Math.abs(targetHeight - startHeight) < 1) {
-      wrapper.style.height = '';
-      wrapper.style.overflow = '';
-      animatingRef.current = false;
-      if (!expanded) setClampApplied(true);
+    const settle = () => {
+      if (expanded) releaseHeight(wrapper);
+      else setClampApplied(true);
+    };
+    const distance = Math.abs(targetHeight - startHeight);
+    if (distance < 1) {
+      settle();
       return;
     }
 
-    const maxTravel = Math.max(240, (window.innerHeight || 800) * 0.9);
-    const animStart =
-      !expanded && startHeight - targetHeight > maxTravel
-        ? targetHeight + maxTravel
-        : startHeight;
-
-    wrapper.style.overflow = 'hidden';
+    const travel = Math.min(1, distance / Math.max(1, window.innerHeight));
+    const duration = expanded ? 280 + 80 * travel : 220 + 60 * travel;
+    wrapper.style.height = `${targetHeight}px`;
     const anim = wrapper.animate(
-      [{ height: `${animStart}px` }, { height: `${targetHeight}px` }],
+      [{ height: `${startHeight}px` }, { height: `${targetHeight}px` }],
       {
-        duration: expanded ? EXPAND_DURATION_MS : COLLAPSE_DURATION_MS,
-        easing: expanded ? EASE_ENTER : EASE_FEEDBACK,
+        duration,
+        easing: expanded ? EASE_EXPAND : EASE_COLLAPSE,
       },
     );
-    animRef.current = anim;
+    const stopFollowing = expanded
+      ? undefined
+      : followCollapse(wrapper, distance, anim);
+    anim.onfinish = settle;
 
-    anim.onfinish = () => {
-      if (animRef.current !== anim) return;
-      animRef.current = null;
-      animatingRef.current = false;
-      wrapper.style.height = '';
-      wrapper.style.overflow = '';
-      if (!expanded) {
-        setClampApplied(true);
-      }
-    };
-
-    anim.oncancel = () => {
-      if (animRef.current === anim) {
-        animRef.current = null;
-      }
-    };
-  }, [expanded]);
-
-  useEffect(() => {
     return () => {
-      animRef.current?.cancel();
+      stopFollowing?.();
+      anim.onfinish = null;
+      anim.cancel();
     };
-  }, []);
+  }, [expanded, clampApplied]);
 
   const handleToggle = () => {
     const nextExpanded = !expanded;
-    if (prefersReducedMotion()) {
-      animRef.current?.cancel();
-      animRef.current = null;
-      animatingRef.current = false;
-      pendingStartHeightRef.current = null;
-      if (wrapperRef.current) {
-        wrapperRef.current.style.height = '';
-        wrapperRef.current.style.overflow = '';
-      }
-      setExpanded(nextExpanded);
-      setClampApplied(!nextExpanded);
-      return;
-    }
-
     const wrapper = wrapperRef.current;
-    const currentHeight = wrapper
-      ? wrapper.getBoundingClientRect().height
-      : null;
-
-    animRef.current?.cancel();
-    animRef.current = null;
-
-    if (currentHeight !== null) {
-      animatingRef.current = true;
+    if (!wrapper || prefersReducedMotion()) {
+      pendingStartHeightRef.current = null;
+      if (wrapper) releaseHeight(wrapper);
+      setClampApplied(!nextExpanded);
+    } else {
+      const currentHeight = wrapper.getBoundingClientRect().height;
+      wrapper.style.height = `${currentHeight}px`;
+      wrapper.style.overflow = 'hidden';
       pendingStartHeightRef.current = currentHeight;
       setClampApplied(false);
     }

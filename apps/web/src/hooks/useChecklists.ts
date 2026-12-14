@@ -3,6 +3,27 @@ import type { Checklist } from '@pocket-note/shared';
 import { ApiClient, ApiError } from '../lib/api-client';
 import { readCachedChecklists, writeCachedChecklists } from '../lib/storage';
 
+// Toggle responses can arrive out of order across items in the same list.
+function applyCheck(
+  list: Checklist,
+  itemId: string,
+  checked: boolean,
+  updatedAt?: number,
+): Checklist {
+  const items = list.items.map((item) => {
+    if (item.id !== itemId) return item;
+    if (updatedAt !== undefined && item.updatedAt > updatedAt) return item;
+    return { ...item, checked, updatedAt: updatedAt ?? item.updatedAt };
+  });
+  return {
+    ...list,
+    items,
+    checkedCount: items.filter((item) => item.checked).length,
+    updatedAt:
+      updatedAt === undefined ? list.updatedAt : Math.max(list.updatedAt, updatedAt),
+  };
+}
+
 interface UseChecklistsOptions {
   api: ApiClient;
   enabled: boolean;
@@ -232,22 +253,16 @@ export function useChecklists({
       entry.seq += 1;
       itemToggleMapRef.current.set(key, entry);
 
-      // Optimistic update immediately reflects latest user click
-      setChecklists((prev) => {
-        const next = prev.map((c) => {
-          if (c.id !== checklistId) return c;
-          const items = c.items.map((it) =>
-            it.id === itemId ? { ...it, checked } : it,
+      const apply = (value: boolean, updatedAt?: number) => {
+        setChecklists((prev) => {
+          const next = prev.map((c) =>
+            c.id === checklistId ? applyCheck(c, itemId, value, updatedAt) : c,
           );
-          return {
-            ...c,
-            items,
-            checkedCount: items.filter((i) => i.checked).length,
-          };
+          void writeCachedChecklists(next);
+          return next;
         });
-        void writeCachedChecklists(next);
-        return next;
-      });
+      };
+      apply(checked);
 
       if (entry.inFlight) return;
       entry.inFlight = true;
@@ -265,33 +280,11 @@ export function useChecklists({
             });
             onOnline();
             if (entry.seq === sentSeq) {
-              setChecklists((prev) => {
-                const next = prev.map((c) =>
-                  c.id === checklistId
-                    ? mergeWithActiveToggles(res.checklist)
-                    : c,
-                );
-                void writeCachedChecklists(next);
-                return next;
-              });
+              apply(res.item.checked, res.item.updatedAt);
             }
           } catch (err) {
             if (entry.seq === sentSeq) {
-              setChecklists((prev) => {
-                const next = prev.map((c) => {
-                  if (c.id !== checklistId) return c;
-                  const items = c.items.map((it) =>
-                    it.id === itemId ? { ...it, checked: !targetChecked } : it,
-                  );
-                  return {
-                    ...c,
-                    items,
-                    checkedCount: items.filter((i) => i.checked).length,
-                  };
-                });
-                void writeCachedChecklists(next);
-                return next;
-              });
+              apply(!targetChecked);
               if (err instanceof ApiError && err.isNetworkError) onOffline();
               setError(err instanceof Error ? err.message : '更新状态失败');
               break;
@@ -305,7 +298,7 @@ export function useChecklists({
         }
       }
     },
-    [api, mergeWithActiveToggles, onOnline, onOffline],
+    [api, onOnline, onOffline],
   );
 
   const updateItem = useCallback(
