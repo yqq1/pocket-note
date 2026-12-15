@@ -6,6 +6,8 @@
 - 前后端彻底移除「转清单」功能：删除 `POST /api/memos/:id/to-checklist`、共享校验结构及前端转清单弹窗与按钮入口。
 - 服务器接入 `https-nginx` 在 `3080` 提供 `https://8.148.69.233:3080`（误输 HTTP 自动 301 跳转 HTTPS），并同步更新客户端默认原生服务器地址。
 - 全量类型检查、17 项服务端单测、全栈构建与端到端浏览器验收（随手记/清单智能粘贴、静默兜底与转清单删除）通过；未在 Android 真机与已安装 Windows PWA 中实测。
+- 已发布 `d51b51b`（含服务端与共享包同步更新），已接入 `https-nginx` 在 `3080` 提供 `https://8.148.69.233:3080`。网页与手机更新包版本为 `0.1.0-20261215115608`（SHA-256 `eab0468113c2ea9093fc786539d0b57f4e2889d3c4da64e64e67f5f50cf8eac7`，`138,291` 字节）。容器健康，`https://8.148.69.233:3080/`、主脚本 `index-Du55prbN.js`、样式 `index-Dvq62wan.css` 与健康接口均返回 200，`http://` 自动 301 跳转 `https://`；`443`/`8443`/`8444` 既有站点保持 200。
+- 回滚备份：应用镜像 `pocket-note-pocket-note:before-d51b51b`、产物目录 `/opt/pocket-note-release-d51b51b/before/`，代理与 Compose 配置备份 `/opt/pocket-note-https-backup-20261215/`。
 
 ## 2026-12-15 · FAB 面板轻量收起
 
