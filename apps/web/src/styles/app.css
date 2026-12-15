@@ -1995,7 +1995,8 @@ textarea::placeholder {
       0 2px 6px rgba(0, 0, 0, 0.14);
     transition: transform var(--duration-release) var(--ease-feedback),
       box-shadow var(--duration-fast) var(--ease-feedback),
-      opacity var(--duration-fast) var(--ease-feedback);
+      opacity var(--duration-fast) var(--ease-feedback),
+      scale var(--fab-scale-motion, 0s);
   }
 
   [data-theme='dark'] .mobile-fab-btn {

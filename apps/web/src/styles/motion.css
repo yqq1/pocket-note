@@ -133,46 +133,54 @@ html[data-theme-reveal]::view-transition-new(root) {
   }
 
   @supports (clip-path: inset(0 round 20px)) {
+    .mobile-fab-btn {
+      /* Peak at 105% on the way back from 85%, without a mount animation. */
+      --fab-scale-motion: 180ms cubic-bezier(.4,2.111,.7,1.111) 90ms;
+      scale: 1;
+    }
+
+    .mobile-fab-btn[aria-expanded='true'] {
+      --fab-scale-motion: 145ms var(--ease-feedback);
+      scale: .85;
+    }
+
     .mobile-fab-btn svg {
-      transition: transform 190ms var(--ease-enter);
+      transition: transform 180ms var(--ease-enter) 90ms;
     }
 
     .mobile-fab-btn[aria-expanded='true'] svg {
-      transform: rotate(45deg) scale(.75);
+      transform: rotate(45deg);
+      transition-delay: 0s;
     }
 
-    .fab-sheet {
-      --sheet-time: 320ms;
-      --sheet-ease: cubic-bezier(.25,.72,.2,1);
-      --fab-clip: inset(calc(100% - var(--fab-bottom) - var(--fab-size))
+    .fab-sheet[data-state='closing'] {
+      transition: opacity 140ms ease-out 60ms;
+    }
+
+    .fab-sheet[data-state] .modal-panel {
+      transform: none;
+      opacity: 1;
+      clip-path: inset(0 round 20px 20px 0 0);
+      transition: clip-path 320ms cubic-bezier(.25,.72,.2,1);
+    }
+
+    .fab-sheet[data-state='entering'] .modal-panel {
+      clip-path: inset(calc(100% - var(--fab-bottom) - var(--fab-size))
         var(--fab-gap) var(--fab-bottom) calc(100% - var(--fab-gap) - var(--fab-size))
         round calc(var(--fab-size) / 2));
     }
 
-    .fab-sheet[data-state='closing'] {
-      --sheet-time: 230ms;
-      --sheet-ease: cubic-bezier(.45,0,.65,.55);
-      transition: opacity var(--sheet-time) ease-in;
-    }
-
-    /* Reveal the surface without scaling the text, caret or touch targets. */
-    .fab-sheet[data-state] .modal-panel {
-      transform: none;
-      opacity: 1;
-      clip-path: var(--fab-clip);
-      background-color: var(--accent-bg);
-      transition: clip-path var(--sheet-time) var(--sheet-ease),
-        background-color var(--sheet-time) var(--sheet-ease);
-    }
-
-    .fab-sheet[data-state='open'] .modal-panel {
-      clip-path: inset(0 round 20px 20px 0 0);
-      background-color: var(--bg-elevated);
+    /* Let a partial reveal continue on interruption instead of rewinding it. */
+    .fab-sheet[data-state='closing'] .modal-panel {
+      transform: translate3d(16px, 16px, 0) scale(.94);
+      opacity: 0;
+      transition: transform 180ms var(--ease-feedback), opacity 180ms ease-out,
+        clip-path 320ms cubic-bezier(.25,.72,.2,1);
     }
 
     .fab-sheet .modal-panel > * {
       opacity: 0;
-      transition: opacity 110ms ease;
+      transition: opacity 80ms ease-out;
     }
 
     .fab-sheet[data-state='open'] .modal-panel > * {
