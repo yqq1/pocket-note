@@ -341,6 +341,7 @@ export function App() {
               <div
                 className="mobile-pager-page"
                 aria-hidden={activeTab !== 'memos'}
+                inert={activeTab !== 'memos'}
               >
                 <MemosPage
                   grouped={memosState.grouped}
@@ -370,8 +371,10 @@ export function App() {
               <div
                 className="mobile-pager-page"
                 aria-hidden={activeTab !== 'checklists'}
+                inert={activeTab !== 'checklists'}
               >
                 <ChecklistsPage
+                  mobile
                   checklists={checklistsState.checklists}
                   loading={checklistsState.loading}
                   isOffline={auth.isOffline}
@@ -488,7 +491,7 @@ export function App() {
                 setMobileDetailOpen(false);
               }}
             >
-              <span className="pager-dot pager-dot-0" />
+              <span className="pager-dot" />
             </button>
 
             <button
@@ -502,13 +505,16 @@ export function App() {
                 setMobileDetailOpen(false);
               }}
             >
-              <span className="pager-dot pager-dot-1" />
+              <span className="pager-dot" />
             </button>
+            <span className="pager-ink" aria-hidden="true" />
           </nav>
 
           <button
             type="button"
             className="mobile-fab-btn"
+            aria-haspopup="dialog"
+            aria-expanded={mobileComposerOpen || mobileCreateListOpen || mobileAddItemOpen}
             disabled={auth.isOffline}
             aria-label={
               activeTab === 'memos'

@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPagerMotion } from '../lib/pager-motion';
+import { prefersReducedMotion } from './useReducedMotion';
 import { findTouchById, gestureCoordinator } from '../lib/gesture-coordinator';
 
 const MOBILE_MQ = '(max-width: 767px)';
@@ -65,23 +67,15 @@ export function useMobilePager({
   const onChangeRef = useRef(onChangeIndex);
   onChangeRef.current = onChangeIndex;
 
-  // Sync resting visual position when activeIndex or enabled changes
-  useEffect(() => {
-    if (!enabled) return;
-    const track = trackRef.current;
-    const dots = dotsRef.current;
-    if (track && !track.classList.contains('is-dragging')) {
-      track.style.transform = `translate3d(${activeIndex === 0 ? '0%' : '-50%'}, 0, 0)`;
-    }
-    if (dots && !dots.classList.contains('is-dragging')) {
-      dots.style.setProperty('--pager-progress', String(activeIndex));
-    }
-  }, [enabled, activeIndex]);
-
-  useEffect(() => {
+  const motionRef = useRef<ReturnType<typeof createPagerMotion> | null>(null);
+  useLayoutEffect(() => {
     if (!enabled) return;
     const viewport = viewportRef.current;
-    if (!viewport) return;
+    const track = trackRef.current;
+    const dots = dotsRef.current;
+    if (!viewport || !track || !dots) return;
+    const motion = createPagerMotion(track, dots, activeIndexRef.current);
+    motionRef.current = motion;
 
     let tracking = false;
     let direction: 'none' | 'horizontal' | 'vertical' = 'none';
@@ -93,18 +87,10 @@ export function useMobilePager({
     let rafId = 0;
     let pendingDx = 0;
 
-    const resetVisualState = (targetIndex: 0 | 1) => {
-      const track = trackRef.current;
-      const dots = dotsRef.current;
-      track?.classList.remove('is-dragging');
-      dots?.classList.remove('is-dragging');
-      if (track) {
-        track.style.transform = `translate3d(${targetIndex === 0 ? '0%' : '-50%'}, 0, 0)`;
-      }
-      if (dots) {
-        dots.style.setProperty('--pager-progress', String(targetIndex));
-      }
-    };
+    let origin = 0;
+    let reduced = false;
+    let lastMove = 0;
+    let velocity = 0;
 
     const cancelActiveDrag = () => {
       const hadHorizontal = direction === 'horizontal';
@@ -120,38 +106,19 @@ export function useMobilePager({
       }
       activeTouchId = null;
       if (hadHorizontal) {
-        resetVisualState(activeIndexRef.current);
+        motion.settle(activeIndexRef.current);
       }
     };
 
     const applyDragFrame = (dx: number) => {
-      const track = trackRef.current;
-      const dots = dotsRef.current;
-      if (!track) return;
-
-      const baseIndex = activeIndexRef.current;
-      let effectiveDx = dx;
-
-      // Rubber-band resistance when pulling past first or last page
-      const pullingPastEdge =
-        (baseIndex === 0 && dx > 0) || (baseIndex === 1 && dx < 0);
-      if (pullingPastEdge) {
-        effectiveDx = Math.max(
-          -MAX_OVERSCROLL_PX,
-          Math.min(MAX_OVERSCROLL_PX, dx * RUBBER_BAND_FACTOR),
-        );
-      } else {
-        effectiveDx = Math.max(-width, Math.min(width, dx));
-      }
-
-      const baseOffsetPx = -baseIndex * width;
-      track.style.transform = `translate3d(${baseOffsetPx + effectiveDx}px, 0, 0)`;
-
-      if (dots) {
-        const rawProgress = baseIndex - effectiveDx / width;
-        const clamped = Math.max(0, Math.min(1, rawProgress));
-        dots.style.setProperty('--pager-progress', clamped.toFixed(4));
-      }
+      if (reduced) return;
+      const next = origin - dx / width;
+      const edge = Math.max(0, Math.min(1, next));
+      const excess = (next - edge) * width;
+      // Progressively resist either edge without a hard stop.
+      const pull = excess * RUBBER_BAND_FACTOR;
+      const resisted = pull / (1 + Math.abs(pull) / MAX_OVERSCROLL_PX);
+      motion.paint(edge + resisted / width);
     };
 
     const onTouchStart = (e: TouchEvent) => {
@@ -180,6 +147,8 @@ export function useMobilePager({
       startTime = e.timeStamp;
       width = viewport.clientWidth || vw || 1;
       pendingDx = 0;
+      velocity = 0;
+      lastMove = startTime;
     };
 
     const onTouchMove = (e: TouchEvent) => {
@@ -214,8 +183,8 @@ export function useMobilePager({
             return;
           }
           direction = 'horizontal';
-          trackRef.current?.classList.add('is-dragging');
-          dotsRef.current?.classList.add('is-dragging');
+          origin = motion.stop();
+          reduced = prefersReducedMotion();
         } else {
           gestureCoordinator.claim('scroll', activeTouchId!);
           direction = 'vertical';
@@ -228,6 +197,10 @@ export function useMobilePager({
         if (e.cancelable) {
           e.preventDefault();
         }
+        const elapsed = Math.max(1, e.timeStamp - lastMove);
+        const speed = (pendingDx - dx) * 1000 / (elapsed * width);
+        velocity = elapsed > 80 ? speed : velocity * 0.35 + speed * 0.65;
+        lastMove = e.timeStamp;
         pendingDx = dx;
         if (rafId === 0) {
           rafId = window.requestAnimationFrame(() => {
@@ -252,6 +225,7 @@ export function useMobilePager({
         gestureCoordinator.release('scroll', touchId);
       }
       if (!tracking) {
+        direction = 'none';
         activeTouchId = null;
         return;
       }
@@ -271,15 +245,19 @@ export function useMobilePager({
       const elapsed = Math.max(1, e.timeStamp - startTime);
       const threshold = Math.min(MAX_SNAP_DISTANCE_PX, width * SNAP_DISTANCE_RATIO);
       const flick = distance >= MIN_FLICK_PX && distance / elapsed >= SNAP_VELOCITY_PX_PER_MS;
+      const released = e.type === 'touchend' && !disabledRef.current;
       const shouldSwitch =
-        e.type === 'touchend' &&
-        !disabledRef.current &&
+        released &&
+        !gestureCoordinator.isOwnedByOther('pager') &&
         distance > Math.abs(dy) * 1.25 &&
         (distance >= threshold || flick);
+      // A quick flick can end before the first touchmove. A tap must not stop a settle.
+      if (direction !== 'horizontal' && !shouldSwitch) return;
       const targetIndex = shouldSwitch ? (baseIndex === 0 ? 1 : 0) : baseIndex;
+      if (released && direction === 'horizontal') applyDragFrame(dx);
       direction = 'none';
 
-      resetVisualState(targetIndex);
+      motion.settle(targetIndex, released && e.timeStamp - lastMove < 80 ? velocity : 0);
 
       if (targetIndex !== baseIndex) {
         onChangeRef.current(targetIndex);
@@ -293,12 +271,18 @@ export function useMobilePager({
 
     return () => {
       cancelActiveDrag();
+      motion.stop();
+      motionRef.current = null;
       viewport.removeEventListener('touchstart', onTouchStart);
       viewport.removeEventListener('touchmove', onTouchMove);
       viewport.removeEventListener('touchend', finishDrag);
       viewport.removeEventListener('touchcancel', finishDrag);
     };
   }, [enabled]);
+
+  useLayoutEffect(() => {
+    motionRef.current?.settle(activeIndex);
+  }, [activeIndex]);
 
   return { viewportRef, trackRef, dotsRef };
 }

@@ -101,3 +101,83 @@ html[data-theme-reveal]::view-transition-new(root) {
     .search-box:hover .search-box-icon { transform: scale(1.1) rotate(-10deg); }
   }
 }
+
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  .checklists-layout {
+    --stack-time: 310ms;
+    --stack-ease: cubic-bezier(.24,.74,.24,1);
+  }
+
+  .checklists-pane,
+  .checklist-detail-pane {
+    transition: transform var(--stack-time) var(--stack-ease),
+      opacity var(--stack-time) var(--stack-ease), visibility 0s;
+  }
+
+  .checklists-pane[inert],
+  .checklist-detail-pane[inert] {
+    transition-delay: 0s, 0s, var(--stack-time);
+  }
+
+  .checklists-pane[inert] {
+    transform: translateX(-10%) scale(.965);
+    opacity: .58;
+  }
+
+  .checklist-detail-pane {
+    box-shadow: -10px 0 30px -16px rgb(18 18 16 / 24%);
+  }
+
+  .checklist-detail-pane[inert] {
+    transform: translateX(100%);
+  }
+
+  @supports (clip-path: inset(0 round 20px)) {
+    .mobile-fab-btn svg {
+      transition: transform 190ms var(--ease-enter);
+    }
+
+    .mobile-fab-btn[aria-expanded='true'] svg {
+      transform: rotate(45deg) scale(.75);
+    }
+
+    .fab-sheet {
+      --sheet-time: 320ms;
+      --sheet-ease: cubic-bezier(.25,.72,.2,1);
+      --fab-clip: inset(calc(100% - var(--fab-bottom) - var(--fab-size))
+        var(--fab-gap) var(--fab-bottom) calc(100% - var(--fab-gap) - var(--fab-size))
+        round calc(var(--fab-size) / 2));
+    }
+
+    .fab-sheet[data-state='closing'] {
+      --sheet-time: 230ms;
+      --sheet-ease: cubic-bezier(.45,0,.65,.55);
+      transition: opacity var(--sheet-time) ease-in;
+    }
+
+    /* Reveal the surface without scaling the text, caret or touch targets. */
+    .fab-sheet[data-state] .modal-panel {
+      transform: none;
+      opacity: 1;
+      clip-path: var(--fab-clip);
+      background-color: var(--accent-bg);
+      transition: clip-path var(--sheet-time) var(--sheet-ease),
+        background-color var(--sheet-time) var(--sheet-ease);
+    }
+
+    .fab-sheet[data-state='open'] .modal-panel {
+      clip-path: inset(0 round 20px 20px 0 0);
+      background-color: var(--bg-elevated);
+    }
+
+    .fab-sheet .modal-panel > * {
+      opacity: 0;
+      transition: opacity 110ms ease;
+    }
+
+    .fab-sheet[data-state='open'] .modal-panel > * {
+      opacity: 1;
+      transition: opacity 165ms ease-out 75ms;
+    }
+  }
+}

@@ -468,6 +468,7 @@ export function MemosPage({
 
       {/* Mobile composer bottom sheet */}
       <AnimatedOverlay
+        fabSheet
         open={mobileComposerOpen}
         onClose={() => onSetMobileComposerOpen(false)}
         ariaLabel="新建随手记"

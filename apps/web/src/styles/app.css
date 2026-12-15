@@ -1808,11 +1808,6 @@ textarea::placeholder {
     width: 200%;
     height: 100%;
     will-change: transform;
-    transition: transform 320ms var(--ease-enter);
-  }
-
-  .mobile-pager-track.is-dragging {
-    transition: none;
   }
 
   .mobile-pager-page {
@@ -1888,7 +1883,12 @@ textarea::placeholder {
     max-width: calc(100vw - 24px);
   }
 
-  /* Minimal floating bar: bottom-left dots + bottom-right circular FAB */
+  :root {
+    --fab-size: 56px;
+    --fab-gap: 20px;
+    --fab-bottom: calc(var(--fab-gap) + var(--safe-bottom));
+  }
+
   .mobile-floating-bar {
     display: flex;
     align-items: center;
@@ -1896,18 +1896,20 @@ textarea::placeholder {
     position: fixed;
     left: 0;
     right: 0;
-    bottom: calc(20px + var(--safe-bottom));
-    padding: 0 20px;
+    bottom: var(--fab-bottom);
+    padding: 0 var(--fab-gap);
     z-index: 35;
     pointer-events: none;
   }
 
   .mobile-pager-dots {
     --pager-progress: 0;
+    --hit: 42px;
+    --tail: max(0, 1.45 * var(--pager-progress) - .45);
+    --head: min(1, 1.45 * var(--pager-progress));
+    position: relative;
     display: inline-flex;
     align-items: center;
-    gap: 2px;
-    padding: 0 8px;
     border-radius: var(--radius-full);
     background: rgba(250, 249, 246, 0.86);
     backdrop-filter: blur(10px);
@@ -1929,8 +1931,9 @@ textarea::placeholder {
   }
 
   .pager-dot-hit {
-    height: 36px;
-    padding: 0 4px;
+    width: var(--hit);
+    height: var(--hit);
+    padding: 0;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1939,56 +1942,49 @@ textarea::placeholder {
   }
 
   .pager-dot {
-    position: relative;
-    display: block;
+    width: 7px;
     height: 7px;
-    border-radius: var(--radius-full);
+    border-radius: 50%;
     background: var(--text-muted);
-    overflow: hidden;
-    transition: width 320ms var(--ease-spring-pop),
-      opacity 220ms var(--ease-out);
+    opacity: .36;
   }
 
-  .pager-dot::after {
+  /* Two round caps and a stretchable bridge keep the hit targets stationary. */
+  .mobile-pager-dots::before,
+  .mobile-pager-dots::after,
+  .pager-ink {
     content: '';
     position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    background: var(--accent-bg);
-    transition: opacity 220ms var(--ease-out);
-  }
-
-  [data-theme='dark'] .pager-dot::after {
+    pointer-events: none;
+    top: calc(50% - 4px);
+    left: calc(var(--hit) / 2 - 5px);
+    height: 8px;
+    width: 8px;
+    border-radius: 50%;
     background: var(--accent-text);
+    z-index: 1;
   }
 
-  .pager-dot-0 {
-    width: calc(7px + 15px * (1 - var(--pager-progress, 0)));
-    opacity: calc(0.36 + 0.64 * (1 - var(--pager-progress, 0)));
+  .mobile-pager-dots::before {
+    transform: translateX(calc(var(--hit) * var(--tail) - 4px));
   }
 
-  .pager-dot-0::after {
-    opacity: calc(1 - var(--pager-progress, 0));
+  .mobile-pager-dots::after {
+    transform: translateX(calc(var(--hit) * var(--head) + 6px));
   }
 
-  .pager-dot-1 {
-    width: calc(7px + 15px * var(--pager-progress, 0));
-    opacity: calc(0.36 + 0.64 * var(--pager-progress, 0));
-  }
-
-  .pager-dot-1::after {
-    opacity: var(--pager-progress, 0);
-  }
-
-  .mobile-pager-dots.is-dragging .pager-dot,
-  .mobile-pager-dots.is-dragging .pager-dot::after {
-    transition: none;
+  .pager-ink {
+    width: 10px;
+    border-radius: 0;
+    transform-origin: left center;
+    transform: translateX(calc(var(--hit) * var(--tail)))
+      scaleX(calc(1 + 4.2 * (var(--head) - var(--tail))));
   }
 
   .mobile-fab-btn {
     pointer-events: auto;
-    width: 56px;
-    height: 56px;
+    width: var(--fab-size);
+    height: var(--fab-size);
     border-radius: 50%;
     background: linear-gradient(135deg, #14b8a6 0%, #0f766e 100%);
     color: var(--accent-fg);
@@ -2034,39 +2030,18 @@ textarea::placeholder {
     opacity: 0.45;
   }
 
-  @keyframes stack-push {
-    from {
-      opacity: 0;
-      transform: translate3d(20px, 0, 0);
-    }
-    to {
-      opacity: 1;
-      transform: translate3d(0, 0, 0);
-    }
-  }
-
-  @keyframes stack-pop {
-    from {
-      opacity: 0;
-      transform: translate3d(-14px, 0, 0);
-    }
-    to {
-      opacity: 1;
-      transform: translate3d(0, 0, 0);
-    }
-  }
-
-  .mobile-stack-push {
-    animation: stack-push 250ms var(--ease-enter);
-  }
-
-  .mobile-stack-pop {
-    animation: stack-pop 210ms var(--ease-enter);
-  }
-
-  /* Checklists stacked mobile navigation */
+  /* Keep both scroll containers in place during a push or a reversal. */
   .checklists-layout {
+    position: relative;
     flex-direction: column;
+    overflow: clip;
+  }
+
+  .checklists-pane,
+  .checklist-detail-pane {
+    position: absolute;
+    inset: 0;
+    background: var(--bg-canvas);
   }
 
   .checklists-pane {
@@ -2075,9 +2050,9 @@ textarea::placeholder {
     padding: calc(12px + var(--safe-top)) 16px calc(104px + var(--safe-bottom));
   }
 
-  .checklists-pane.mobile-hidden,
-  .checklist-detail-pane.mobile-hidden {
-    display: none;
+  .checklists-pane[inert],
+  .checklist-detail-pane[inert] {
+    visibility: hidden;
   }
 
   .check-item-actions {
@@ -2373,8 +2348,6 @@ body.is-sorting-drag {
 @media (prefers-reduced-motion: reduce) {
   .memo-row.is-entering,
   .view-stage,
-  .mobile-stack-push,
-  .mobile-stack-pop,
   .check-box.checked.just-toggled,
   .completion-badge.just-completed,
   .skeleton-block,
@@ -2427,9 +2400,7 @@ body.is-sorting-drag {
     transform: none;
   }
 
-  .mobile-pager-track,
-  .pager-dot,
-  .pager-dot::after,
+  .mobile-pager-dots,
   .abandoned-chevron,
   .is-sorting-sibling,
   .check-box,

@@ -12,6 +12,7 @@ interface AnimatedOverlayProps {
   open: boolean;
   onClose: () => void;
   variant?: 'modal' | 'lightbox';
+  fabSheet?: boolean;
   ariaLabel?: string;
   ariaLabelledBy?: string;
   children: ReactNode;
@@ -62,6 +63,7 @@ export function AnimatedOverlay({
   open,
   onClose,
   variant = 'modal',
+  fabSheet = false,
   ariaLabel,
   ariaLabelledBy,
   children,
@@ -302,17 +304,8 @@ export function AnimatedOverlay({
       e.target === backdropRef.current &&
       e.propertyName === 'opacity'
     ) {
-      clearFallback();
-      setRendered(false);
-    }
-  };
-
-  const handleTransitionCancel = (e: TransitionEvent<HTMLDivElement>) => {
-    if (
-      state === 'closing' &&
-      e.target === backdropRef.current &&
-      e.propertyName === 'opacity'
-    ) {
+      // Reversing an entrance cancels its transition while the exit is running.
+      if (e.type === 'transitioncancel' && e.currentTarget.getAnimations().length) return;
       clearFallback();
       setRendered(false);
     }
@@ -324,7 +317,7 @@ export function AnimatedOverlay({
   return createPortal(
     <div
       ref={backdropRef}
-      className={backdropClass}
+      className={fabSheet ? `${backdropClass} fab-sheet` : backdropClass}
       data-state={state}
       data-superseded={superseded ? 'true' : undefined}
       role="dialog"
@@ -333,7 +326,7 @@ export function AnimatedOverlay({
       aria-labelledby={ariaLabelledBy}
       tabIndex={-1}
       onTransitionEnd={handleTransitionEnd}
-      onTransitionCancel={handleTransitionCancel}
+      onTransitionCancel={handleTransitionEnd}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}

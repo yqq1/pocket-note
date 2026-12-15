@@ -26,6 +26,7 @@ interface ChecklistsPageProps {
   loading: boolean;
   isOffline: boolean;
   selectedId: string | null;
+  mobile?: boolean;
   mobileDetailOpen: boolean;
   mobileCreateListOpen?: boolean;
   onSetMobileCreateListOpen?: (open: boolean) => void;
@@ -61,6 +62,7 @@ export function ChecklistsPage({
   loading,
   isOffline,
   selectedId,
+  mobile = false,
   mobileDetailOpen,
   mobileCreateListOpen = false,
   onSetMobileCreateListOpen,
@@ -110,6 +112,7 @@ export function ChecklistsPage({
 
   const activeChecklist =
     checklists.find((c) => c.id === selectedId) ?? checklists[0] ?? null;
+  const showDetail = mobile && mobileDetailOpen && Boolean(activeChecklist);
 
   const listSort = useSortableList({
     ids: checklists.map((c) => c.id),
@@ -295,7 +298,8 @@ export function ChecklistsPage({
     <div className="checklists-layout">
       {/* Left pane (or full screen on mobile when list view is active) */}
       <aside
-        className={`checklists-pane ${mobileDetailOpen && activeChecklist ? 'mobile-hidden' : 'mobile-stack-pop'}`}
+        className="checklists-pane"
+        inert={showDetail}
       >
         <div className="checklists-pane-header">
           <h1 className="page-heading">
@@ -405,8 +409,9 @@ export function ChecklistsPage({
 
       {/* Right detail pane (or full screen on mobile when detail is open) */}
       <section
-        key={mobileDetailOpen ? `detail-${activeChecklist?.id ?? 'none'}` : 'detail-pane'}
-        className={`checklist-detail-pane ${!mobileDetailOpen ? 'mobile-hidden' : 'mobile-stack-push'}`}
+        key={!mobile && mobileDetailOpen ? activeChecklist?.id : undefined}
+        className="checklist-detail-pane"
+        inert={mobile && !showDetail}
         aria-label="清单详情"
       >
         {!activeChecklist ? (
@@ -416,7 +421,7 @@ export function ChecklistsPage({
           </div>
         ) : (
           <>
-            <div className="checklist-detail-scroll">
+            <div className="checklist-detail-scroll" key={mobile ? activeChecklist.id : undefined}>
               <div className="checklist-detail-inner">
                 {/* Mobile back row */}
                 <div className="mobile-only" style={{ marginBottom: 8 }}>
@@ -798,6 +803,7 @@ export function ChecklistsPage({
 
       {/* Mobile Create Checklist Bottom Sheet */}
       <AnimatedOverlay
+        fabSheet
         open={mobileCreateListOpen}
         onClose={() => onSetMobileCreateListOpen?.(false)}
         ariaLabelledBy="mobile-create-list-title"
@@ -856,6 +862,7 @@ export function ChecklistsPage({
 
       {/* Mobile Add Checklist Item Bottom Sheet */}
       <AnimatedOverlay
+        fabSheet
         open={mobileAddItemOpen && Boolean(activeChecklist)}
         onClose={() => onSetMobileAddItemOpen?.(false)}
         ariaLabelledBy="mobile-add-item-title"
