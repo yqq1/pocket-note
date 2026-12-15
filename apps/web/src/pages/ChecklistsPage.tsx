@@ -16,10 +16,13 @@ import {
 import type { Checklist, ChecklistItem } from '@pocket-note/shared';
 import { AnimatedOverlay } from '../components/AnimatedOverlay';
 import { RichText } from '../components/RichText';
+import {
+  RichLinkInput,
+  type RichLinkInputHandle,
+} from '../components/RichLinkInput';
 import { ExpandableText } from '../components/ExpandableText';
 import { useSortableList } from '../hooks/useSortableList';
 import { prefersReducedMotion } from '../hooks/useReducedMotion';
-import { pasteTaskLink } from '../lib/pasteTaskLink';
 
 interface ChecklistsPageProps {
   checklists: Checklist[];
@@ -103,7 +106,7 @@ export function ChecklistsPage({
   const [mobileListTitle, setMobileListTitle] = useState('');
   const [mobileItemTitle, setMobileItemTitle] = useState('');
   const [mobileItemNote, setMobileItemNote] = useState('');
-  const mobileItemInputRef = useRef<HTMLInputElement>(null);
+  const mobileItemInputRef = useRef<RichLinkInputHandle>(null);
 
   const [justToggledId, setJustToggledId] = useState<string | null>(null);
   const [justCompletedId, setJustCompletedId] = useState<string | null>(null);
@@ -248,8 +251,8 @@ export function ChecklistsPage({
     setRenaming(false);
   };
 
-  const handleAddItem = async (e: FormEvent) => {
-    e.preventDefault();
+  const handleAddItem = async (e?: FormEvent) => {
+    e?.preventDefault();
     if (!activeChecklist || !newItemTitle.trim() || addingItem || isOffline) {
       return;
     }
@@ -634,34 +637,31 @@ export function ChecklistsPage({
 
                           {isEditing ? (
                             <div className="check-item-body" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                              <input
-                                type="text"
-                                className="text-input"
-                                style={{ minHeight: 36, padding: '6px 10px' }}
+                              <RichLinkInput
+                                multiline={false}
+                                inlineSmartPasteButton
+                                className="text-input checklist-edit-title-input"
                                 value={editItemTitle}
-                                onPaste={pasteTaskLink(setEditItemTitle)}
-                                onChange={(e) => setEditItemTitle(e.target.value)}
+                                onChange={setEditItemTitle}
                                 autoFocus
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter') {
-                                    void saveEditItem(activeChecklist.id, item.id);
-                                  } else if (e.key === 'Escape') {
-                                    setEditingItemId(null);
-                                  }
-                                }}
+                                ariaLabel="编辑条目标题"
+                                onSubmitShortcut={() =>
+                                  void saveEditItem(activeChecklist.id, item.id)
+                                }
+                                onEscape={() => setEditingItemId(null)}
                               />
-                              <input
-                                type="text"
+                              <RichLinkInput
+                                multiline={false}
+                                inlineSmartPasteButton
                                 className="add-note-input"
                                 placeholder="备注（可选）"
                                 value={editItemNote}
-                                onPaste={pasteTaskLink(setEditItemNote)}
-                                onChange={(e) => setEditItemNote(e.target.value)}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter') {
-                                    void saveEditItem(activeChecklist.id, item.id);
-                                  }
-                                }}
+                                onChange={setEditItemNote}
+                                ariaLabel="编辑条目备注"
+                                onSubmitShortcut={() =>
+                                  void saveEditItem(activeChecklist.id, item.id)
+                                }
+                                onEscape={() => setEditingItemId(null)}
                               />
                               <div className="memo-edit-actions">
                                 <button
@@ -749,17 +749,18 @@ export function ChecklistsPage({
                 <div className="add-item-dock desktop-only">
                   <form className="add-item-form" onSubmit={handleAddItem}>
                     <div className="add-item-row">
-                      <input
-                        type="text"
+                      <RichLinkInput
+                        multiline={false}
+                        inlineSmartPasteButton
                         className="add-item-input"
                         placeholder={
                           isOffline ? '离线只读模式' : '添加新条目...'
                         }
                         value={newItemTitle}
-                        onPaste={pasteTaskLink(setNewItemTitle)}
                         disabled={isOffline}
-                        onChange={(e) => setNewItemTitle(e.target.value)}
-                        aria-label="新清单条目"
+                        onChange={setNewItemTitle}
+                        onSubmitShortcut={() => void handleAddItem()}
+                        ariaLabel="新清单条目"
                       />
                       <button
                         type="button"
@@ -783,14 +784,16 @@ export function ChecklistsPage({
                     </div>
 
                     {showNoteField && (
-                      <input
-                        type="text"
+                      <RichLinkInput
+                        multiline={false}
+                        inlineSmartPasteButton
                         className="add-note-input"
                         placeholder="备注（可选）"
                         value={newItemNote}
-                        onPaste={pasteTaskLink(setNewItemNote)}
                         disabled={isOffline}
-                        onChange={(e) => setNewItemNote(e.target.value)}
+                        onChange={setNewItemNote}
+                        onSubmitShortcut={() => void handleAddItem()}
+                        ariaLabel="新清单条目备注"
                       />
                     )}
                   </form>
@@ -893,29 +896,31 @@ export function ChecklistsPage({
             }}
           >
             <div className="modal-field">
-              <input
+              <RichLinkInput
                 ref={mobileItemInputRef}
-                type="text"
+                multiline={false}
+                inlineSmartPasteButton
                 className="text-input"
                 placeholder="添加新条目..."
                 value={mobileItemTitle}
-                onPaste={pasteTaskLink(setMobileItemTitle)}
                 disabled={isOffline}
                 autoFocus={mobileAddItemOpen}
-                onChange={(e) => setMobileItemTitle(e.target.value)}
-                aria-label="条目内容"
+                onChange={setMobileItemTitle}
+                onSubmitShortcut={() => void submitMobileAddItem(false)}
+                ariaLabel="条目内容"
               />
             </div>
             <div className="modal-field">
-              <input
-                type="text"
+              <RichLinkInput
+                multiline={false}
+                inlineSmartPasteButton
                 className="text-input"
                 placeholder="备注（可选）"
                 value={mobileItemNote}
-                onPaste={pasteTaskLink(setMobileItemNote)}
                 disabled={isOffline}
-                onChange={(e) => setMobileItemNote(e.target.value)}
-                aria-label="条目备注"
+                onChange={setMobileItemNote}
+                onSubmitShortcut={() => void submitMobileAddItem(false)}
+                ariaLabel="条目备注"
               />
             </div>
             <div className="modal-footer">

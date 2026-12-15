@@ -45,7 +45,6 @@ interface MemosPageProps {
   onDeleteMemo: (memo: Memo) => Promise<void>;
   onReorderMemos: (status: MemoStatus, ids: string[]) => Promise<void>;
   onDragStateChange?: (dragging: boolean) => void;
-  onConvertMemo: (memo: Memo) => void;
   onPreviewImage: (url: string) => void;
   hasAppUpdate?: boolean;
   onOpenSettings: () => void;
@@ -69,7 +68,6 @@ export function MemosPage({
   onDeleteMemo,
   onReorderMemos,
   onDragStateChange,
-  onConvertMemo,
   onPreviewImage,
   hasAppUpdate = false,
   onOpenSettings,
@@ -366,7 +364,6 @@ export function MemosPage({
                         disabled={isOffline}
                         onUpdate={updateCard}
                         onDelete={onDeleteMemo}
-                        onConvert={onConvertMemo}
                         onPreviewImage={onPreviewImage}
                       />
                     );
@@ -398,7 +395,6 @@ export function MemosPage({
                         disabled={isOffline}
                         onUpdate={updateCard}
                         onDelete={onDeleteMemo}
-                        onConvert={onConvertMemo}
                         onPreviewImage={onPreviewImage}
                       />
                     );
@@ -452,7 +448,6 @@ export function MemosPage({
                             disabled={isOffline}
                             onUpdate={onUpdateMemo}
                             onDelete={onDeleteMemo}
-                            onConvert={onConvertMemo}
                             onPreviewImage={onPreviewImage}
                           />
                         );

@@ -3,7 +3,7 @@ import {
   ArchiveX,
   Check,
   GripVertical,
-  ListPlus,
+  Link2,
   Pencil,
   Pin,
   PinOff,
@@ -12,8 +12,8 @@ import {
 } from 'lucide-react';
 import type { Memo, MemoStatus } from '@pocket-note/shared';
 import { formatRelativeTime } from '../lib/format';
-import { pasteTaskLink } from '../lib/pasteTaskLink';
 import { RichText } from './RichText';
+import { RichLinkInput, type RichLinkInputHandle } from './RichLinkInput';
 import { ExpandableText } from './ExpandableText';
 
 interface MemoCardProps {
@@ -31,7 +31,6 @@ interface MemoCardProps {
     patch: { content?: string; status?: MemoStatus },
   ) => Promise<void>;
   onDelete: (memo: Memo) => Promise<void>;
-  onConvert: (memo: Memo) => void;
   onPreviewImage: (url: string) => void;
 }
 
@@ -47,14 +46,15 @@ export function MemoCard({
   disabled,
   onUpdate,
   onDelete,
-  onConvert,
   onPreviewImage,
 }: MemoCardProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(memo.content);
   const [saving, setSaving] = useState(false);
   const [exiting, setExiting] = useState(false);
+  const [editHasSelection, setEditHasSelection] = useState(false);
   const deleteCommitRef = useRef(false);
+  const editInputRef = useRef<RichLinkInputHandle>(null);
 
   const isPinned = memo.status === 'pinned';
   const isAbandoned = memo.status === 'abandoned';
@@ -117,23 +117,34 @@ export function MemoCard({
       )}
       {editing ? (
         <div className="memo-edit-box">
-          <textarea
+          <RichLinkInput
+            ref={editInputRef}
+            multiline
             className="memo-edit-textarea"
             value={draft}
-            onPaste={pasteTaskLink(setDraft)}
-            onChange={(e) => setDraft(e.target.value)}
             autoFocus
-            onKeyDown={(e) => {
-              if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-                e.preventDefault();
-                void handleSaveEdit();
-              } else if (e.key === 'Escape') {
-                setEditing(false);
-                setDraft(memo.content);
-              }
+            ariaLabel="编辑随手记"
+            onChange={setDraft}
+            onSubmitShortcut={() => void handleSaveEdit()}
+            onEscape={() => {
+              setEditing(false);
+              setDraft(memo.content);
             }}
+            onSelectionChange={setEditHasSelection}
           />
           <div className="memo-edit-actions">
+            <button
+              type="button"
+              className={`btn-ghost smart-paste-btn ${editHasSelection ? 'active' : ''}`}
+              style={{ marginRight: 'auto' }}
+              title="选中文字后点击，自动嵌入剪贴板链接"
+              onPointerDown={(e) => e.preventDefault()}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => void editInputRef.current?.applySmartPaste()}
+            >
+              <Link2 size={15} />
+              <span>智能粘贴</span>
+            </button>
             <button
               type="button"
               className="btn-secondary"
@@ -201,19 +212,6 @@ export function MemoCard({
                   }
                 >
                   {isPinned ? <PinOff size={16} /> : <Pin size={16} />}
-                </button>
-              )}
-
-              {!isAbandoned && (
-                <button
-                  type="button"
-                  className="icon-btn"
-                  disabled={disabled}
-                  title="转入清单"
-                  aria-label="转入清单"
-                  onClick={() => onConvert(memo)}
-                >
-                  <ListPlus size={16} />
                 </button>
               )}
 

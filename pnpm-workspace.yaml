@@ -1,6 +1,7 @@
 packages:
   - "packages/*"
   - "apps/*"
+  - "!apps/web-next"
 
 allowBuilds:
   esbuild: true

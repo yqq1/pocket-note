@@ -14,7 +14,7 @@ import {
 
 export type AuthStage = 'booting' | 'server-setup' | 'locked' | 'ready';
 
-const NATIVE_SERVER_URL = 'http://8.148.69.233:3080';
+const NATIVE_SERVER_URL = 'https://8.148.69.233:3080';
 
 export function useAuthSession() {
   const [stage, setStage] = useState<AuthStage>('booting');

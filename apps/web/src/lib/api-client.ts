@@ -7,7 +7,6 @@ import {
   type AuthSessionResponse,
   type Checklist,
   type ChecklistItem,
-  type ConvertMemoToChecklistInput,
   type CreateChecklistInput,
   type CreateChecklistItemInput,
   type CreateMemoInput,
@@ -207,16 +206,6 @@ export class ApiClient {
     return this.request('/api/memos/reorder', {
       method: 'POST',
       body: JSON.stringify({ status, ids }),
-    });
-  }
-
-  convertMemoToChecklist(
-    id: string,
-    input: ConvertMemoToChecklistInput,
-  ): Promise<{ checklistId: string; itemId: string; deletedMemo: boolean }> {
-    return this.request(`/api/memos/${id}/to-checklist`, {
-      method: 'POST',
-      body: JSON.stringify(input),
     });
   }
 

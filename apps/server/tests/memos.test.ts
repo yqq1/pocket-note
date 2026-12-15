@@ -19,7 +19,7 @@ async function makeTinyPng(): Promise<Buffer> {
     .toBuffer();
 }
 
-describe('Memos, Uploads & Conversion API', () => {
+describe('Memos & Uploads API', () => {
   let ctx: TestContext;
   let token: string;
 
@@ -159,53 +159,5 @@ describe('Memos, Uploads & Conversion API', () => {
     await expect(
       fs.access(path.join(ctx.uploadsDir, uploaded.filename)),
     ).rejects.toThrow();
-  });
-
-  it('converts a memo into a new checklist and optionally deletes the memo', async () => {
-    const authHeaders = {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-    };
-
-    const createRes = await ctx.app.request('/api/memos', {
-      method: 'POST',
-      headers: authHeaders,
-      body: JSON.stringify({ content: '带身份证和充电器\n别忘了电脑电源线' }),
-    });
-    const { item: memo } = (await createRes.json()) as { item: Memo };
-
-    const convRes = await ctx.app.request(`/api/memos/${memo.id}/to-checklist`, {
-      method: 'POST',
-      headers: authHeaders,
-      body: JSON.stringify({
-        newChecklistTitle: '寒假回家',
-        deleteMemoAfter: true,
-      }),
-    });
-    expect(convRes.status).toBe(201);
-
-    // Memo was soft-deleted
-    const memosRes = await ctx.app.request('/api/memos', {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    expect(((await memosRes.json()) as { items: Memo[] }).items).toHaveLength(0);
-
-    // Checklist was created with title + note extracted from lines
-    const clRes = await ctx.app.request('/api/checklists', {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    const { items: checklists } = (await clRes.json()) as {
-      items: Array<{
-        title: string;
-        items: Array<{ title: string; note: string; checked: boolean }>;
-      }>;
-    };
-    expect(checklists).toHaveLength(1);
-    expect(checklists[0]?.title).toBe('寒假回家');
-    expect(checklists[0]?.items[0]).toMatchObject({
-      title: '带身份证和充电器',
-      note: '别忘了电脑电源线',
-      checked: false,
-    });
   });
 });

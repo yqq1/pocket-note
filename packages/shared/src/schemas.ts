@@ -37,23 +37,6 @@ export const updateMemoSchema = z
     { message: '至少需要提供一个要更新的字段' },
   );
 
-export const convertMemoToChecklistSchema = z
-  .object({
-    checklistId: z.string().min(1).optional(),
-    newChecklistTitle: z
-      .string()
-      .trim()
-      .min(1)
-      .max(MAX_CHECKLIST_TITLE_LENGTH)
-      .optional(),
-    itemTitle: z.string().trim().min(1).max(MAX_ITEM_TITLE_LENGTH).optional(),
-    itemNote: z.string().trim().max(MAX_ITEM_NOTE_LENGTH).optional(),
-    deleteMemoAfter: z.boolean().default(false),
-  })
-  .refine((v) => Boolean(v.checklistId || v.newChecklistTitle), {
-    message: '请选择已有清单或填写新清单名称',
-  });
-
 export const createChecklistSchema = z.object({
   title: z
     .string()
@@ -118,9 +101,6 @@ export const reorderMemosSchema = z.object({
 export type LoginInput = z.infer<typeof loginSchema>;
 export type CreateMemoInput = z.infer<typeof createMemoSchema>;
 export type UpdateMemoInput = z.infer<typeof updateMemoSchema>;
-export type ConvertMemoToChecklistInput = z.infer<
-  typeof convertMemoToChecklistSchema
->;
 export type CreateChecklistInput = z.infer<typeof createChecklistSchema>;
 export type UpdateChecklistInput = z.infer<typeof updateChecklistSchema>;
 export type CreateChecklistItemInput = z.infer<typeof createChecklistItemSchema>;

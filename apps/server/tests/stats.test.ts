@@ -104,25 +104,6 @@ describe('app stats tracking and migration', () => {
     });
     expect((await fetchStats()).memosCompleted).toBe(1);
 
-    // 6. Convert memo to checklist with deleteMemoAfter=true -> must NOT count as memo completed
-    const m3Res = await app.request('/api/memos', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ content: '转入清单项' }),
-    });
-    const { item: m3 } = (await m3Res.json()) as { item: { id: string } };
-    await app.request(`/api/memos/${m3.id}/to-checklist`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({
-        newChecklistTitle: '测试清单',
-        deleteMemoAfter: true,
-      }),
-    });
-    const afterConvert = await fetchStats();
-    expect(afterConvert.memosCreated).toBe(3);
-    expect(afterConvert.memosCompleted).toBe(1);
-
     db.close();
   });
 

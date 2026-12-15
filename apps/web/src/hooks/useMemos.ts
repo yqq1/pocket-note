@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   UNDO_TOAST_MS,
-  type ConvertMemoToChecklistInput,
   type Memo,
   type MemoStatus,
   type UploadedImageResponse,
@@ -52,7 +51,6 @@ interface UseMemosOptions {
   enabled: boolean;
   onOnline: () => void;
   onOffline: () => void;
-  onChecklistsChanged?: () => void;
 }
 
 export function useMemos({
@@ -60,7 +58,6 @@ export function useMemos({
   enabled,
   onOnline,
   onOffline,
-  onChecklistsChanged,
 }: UseMemosOptions) {
   const [memos, setMemos] = useState<Memo[]>([]);
   const [loading, setLoading] = useState(true);
@@ -350,23 +347,6 @@ export function useMemos({
     setPendingUndo(null);
   }, []);
 
-  const convertToChecklist = useCallback(
-    async (memoId: string, input: ConvertMemoToChecklistInput) => {
-      const res = await api.convertMemoToChecklist(memoId, input);
-      if (res.deletedMemo) {
-        setMemos((prev) => {
-          const next = prev.filter((m) => m.id !== memoId);
-          void writeCachedMemos(next);
-          return next;
-        });
-      }
-      onChecklistsChanged?.();
-      onOnline();
-      return res;
-    },
-    [api, onChecklistsChanged, onOnline],
-  );
-
   const reorderMemos = useCallback(
     async (status: MemoStatus, orderedIds: string[]) => {
       const prevSnapshot = memos;
@@ -427,7 +407,6 @@ export function useMemos({
     deleteMemo,
     undoDelete,
     dismissUndo,
-    convertToChecklist,
     reorderMemos,
   };
 }

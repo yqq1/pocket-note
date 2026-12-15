@@ -608,14 +608,111 @@ textarea::placeholder {
 .composer-textarea {
   width: 100%;
   min-height: 54px;
-  max-height: 260px;
-  resize: none;
+  max-height: 240px;
+  overflow-y: auto;
   border: none;
   background: transparent;
   padding: 0;
   font-size: 15px;
   line-height: 1.6;
   color: var(--text-primary);
+}
+
+.rich-input-wrap {
+  position: relative;
+  width: 100%;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.rich-input-field {
+  width: 100%;
+  outline: none;
+  overflow-wrap: anywhere;
+}
+
+.rich-input-field.multiline {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.rich-input-field.single-line {
+  display: block;
+  white-space: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.rich-input-field.single-line::-webkit-scrollbar {
+  display: none;
+}
+
+.rich-input-field.with-inline-action {
+  padding-right: 38px !important;
+}
+
+.rich-input-field[data-placeholder]:empty::before {
+  content: attr(data-placeholder);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.rich-inline-link {
+  color: var(--accent-text);
+  background: var(--accent-soft);
+  border-radius: 4px;
+  padding: 0 3px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.rich-input-inline-btn {
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  transition: background-color var(--duration-fast) var(--ease-feedback),
+    color var(--duration-fast) var(--ease-feedback),
+    transform var(--duration-release) var(--ease-feedback);
+}
+
+.rich-input-inline-btn.has-selection,
+.smart-paste-btn.active {
+  color: var(--accent-text);
+  background: var(--accent-soft);
+}
+
+.rich-input-inline-btn:active:not(:disabled) {
+  transform: translateY(-50%) scale(0.94);
+  transition-duration: var(--duration-press);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .rich-input-inline-btn:hover:not(:disabled) {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+  }
+
+  .rich-input-inline-btn.has-selection:hover:not(:disabled),
+  .smart-paste-btn.active:hover:not(:disabled) {
+    background: var(--pinned-bg-hover);
+    color: var(--accent-text);
+  }
+}
+
+.checklist-edit-title-input {
+  min-height: 36px !important;
+  padding: 6px 10px !important;
 }
 
 .composer-textarea:focus,
@@ -942,13 +1039,20 @@ textarea::placeholder {
 .memo-edit-textarea {
   width: 100%;
   min-height: 72px;
+  max-height: 260px;
+  overflow-y: auto;
   padding: 10px 12px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--accent-bg);
   background: var(--bg-elevated);
-  resize: vertical;
   font-size: 15px;
   line-height: 1.6;
+}
+
+.memo-edit-textarea:focus,
+.memo-edit-textarea:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .memo-edit-actions {
@@ -1502,6 +1606,7 @@ textarea::placeholder {
   flex: 1;
   min-width: 0;
   height: 42px;
+  line-height: 40px;
   padding: 0 14px;
   border-radius: var(--radius-md);
   border: 1px solid transparent;
@@ -1518,7 +1623,9 @@ textarea::placeholder {
 }
 
 .add-note-input {
+  width: 100%;
   height: 36px;
+  line-height: 34px;
   padding: 0 12px;
   border-radius: var(--radius-sm);
   border: 1px solid transparent;
@@ -2090,7 +2197,8 @@ textarea::placeholder {
   input[type='url'],
   input[type='search'],
   textarea,
-  select {
+  select,
+  .rich-input-field {
     font-size: 16px !important;
   }
 }
@@ -2399,6 +2507,10 @@ body.is-sorting-drag {
   .check-toggle-btn:active .check-box {
     scale: none;
     transform: none;
+  }
+
+  .rich-input-inline-btn:active:not(:disabled) {
+    transform: translateY(-50%);
   }
 
   .mobile-pager-dots,

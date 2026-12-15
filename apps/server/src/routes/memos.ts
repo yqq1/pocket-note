@@ -2,10 +2,8 @@ import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { Hono } from 'hono';
 import {
-  convertMemoToChecklistSchema,
   createMemoSchema,
   HEADER_DEVICE_ID,
-  MAX_ITEM_TITLE_LENGTH,
   reorderMemosSchema,
   updateMemoSchema,
   type Memo,
@@ -467,126 +465,6 @@ export function createMemoRoutes(
     const restored = getMemoById(deps.db, id, deps.tokenSecret)!;
     deps.sse.broadcast('memos:changed', c.req.header(HEADER_DEVICE_ID) ?? null);
     return c.json({ item: restored });
-  });
-
-  router.post('/:id/to-checklist', async (c) => {
-    const id = c.req.param('id');
-    const memoRow = deps.db
-      .prepare(
-        `SELECT id, content, status, pinned_at, deleted_at, created_at, updated_at
-         FROM memos WHERE id = ? AND deleted_at IS NULL`,
-      )
-      .get(id) as MemoRow | undefined;
-
-    if (!memoRow) {
-      return c.json({ error: '随手记不存在', code: 'NOT_FOUND' }, 404);
-    }
-
-    const body = await c.req.json().catch(() => null);
-    const parsed = convertMemoToChecklistSchema.safeParse(body);
-    if (!parsed.success) {
-      return c.json(
-        { error: parsed.error.issues[0]?.message ?? '参数无效', code: 'BAD_REQUEST' },
-        400,
-      );
-    }
-
-    const now = Date.now();
-    const lines = memoRow.content
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean);
-    const fallbackTitle = (lines[0] ?? '来自随手记').slice(0, MAX_ITEM_TITLE_LENGTH);
-    const fallbackNote = lines.slice(1).join(' / ').slice(0, 500);
-
-    const itemTitle = parsed.data.itemTitle ?? fallbackTitle;
-    const itemNote = parsed.data.itemNote ?? fallbackNote;
-
-    let targetChecklistId = parsed.data.checklistId;
-    const itemId = crypto.randomUUID();
-
-    deps.db.exec('BEGIN');
-    try {
-      if (targetChecklistId) {
-        const exists = deps.db
-          .prepare('SELECT id FROM checklists WHERE id = ?')
-          .get(targetChecklistId);
-        if (!exists) {
-          deps.db.exec('ROLLBACK');
-          return c.json({ error: '目标清单不存在', code: 'NOT_FOUND' }, 404);
-        }
-      } else {
-        targetChecklistId = crypto.randomUUID();
-        const maxOrder = deps.db
-          .prepare('SELECT COALESCE(MAX(sort_order), -1) AS max_order FROM checklists')
-          .get() as { max_order: number };
-        deps.db
-          .prepare(
-            `INSERT INTO checklists (id, title, sort_order, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?)`,
-          )
-          .run(
-            targetChecklistId,
-            parsed.data.newChecklistTitle!,
-            maxOrder.max_order + 1,
-            now,
-            now,
-          );
-      }
-
-      const maxItemOrder = deps.db
-        .prepare(
-          'SELECT COALESCE(MAX(sort_order), -1) AS max_order FROM checklist_items WHERE checklist_id = ?',
-        )
-        .get(targetChecklistId) as { max_order: number };
-
-      deps.db
-        .prepare(
-          `INSERT INTO checklist_items (id, checklist_id, title, note, checked, sort_order, created_at, updated_at)
-           VALUES (?, ?, ?, ?, 0, ?, ?, ?)`,
-        )
-        .run(
-          itemId,
-          targetChecklistId,
-          itemTitle,
-          itemNote,
-          maxItemOrder.max_order + 1,
-          now,
-          now,
-        );
-
-      deps.db
-        .prepare('UPDATE checklists SET updated_at = ? WHERE id = ?')
-        .run(now, targetChecklistId);
-
-      if (parsed.data.deleteMemoAfter) {
-        deps.db
-          .prepare(
-            'UPDATE memos SET deleted_at = ?, updated_at = ?, counted_completed = 0 WHERE id = ?',
-          )
-          .run(now, now, id);
-      }
-
-      deps.db.exec('COMMIT');
-    } catch (err) {
-      deps.db.exec('ROLLBACK');
-      throw err;
-    }
-
-    const deviceId = c.req.header(HEADER_DEVICE_ID) ?? null;
-    deps.sse.broadcast('checklists:changed', deviceId);
-    if (parsed.data.deleteMemoAfter) {
-      deps.sse.broadcast('memos:changed', deviceId);
-    }
-
-    return c.json(
-      {
-        checklistId: targetChecklistId,
-        itemId,
-        deletedMemo: parsed.data.deleteMemoAfter,
-      },
-      201,
-    );
   });
 
   return router;

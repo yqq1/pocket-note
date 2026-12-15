@@ -12,8 +12,6 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
-import type { Memo } from '@pocket-note/shared';
-import { ConvertModal } from './components/ConvertModal';
 import { ImageLightbox } from './components/ImageLightbox';
 import { ServerSetupModal } from './components/ServerSetupModal';
 import { SettingsModal } from './components/SettingsModal';
@@ -46,7 +44,6 @@ export function App() {
   const [mobileComposerOpen, setMobileComposerOpen] = useState(false);
   const [mobileCreateListOpen, setMobileCreateListOpen] = useState(false);
   const [mobileAddItemOpen, setMobileAddItemOpen] = useState(false);
-  const [convertTarget, setConvertTarget] = useState<Memo | null>(null);
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [serverModalOpen, setServerModalOpen] = useState(false);
@@ -62,7 +59,6 @@ export function App() {
     mobileComposerOpen ||
     mobileCreateListOpen ||
     mobileAddItemOpen ||
-    Boolean(convertTarget) ||
     settingsOpen ||
     serverModalOpen ||
     Boolean(previewImageUrl);
@@ -100,9 +96,6 @@ export function App() {
     enabled: isReady,
     onOnline: auth.markOnline,
     onOffline: auth.markOffline,
-    onChecklistsChanged: () => {
-      void checklistsState.refresh();
-    },
   });
 
   // SSE live sync + visibilitychange / online auto-refresh
@@ -159,8 +152,6 @@ export function App() {
     void CapApp.addListener('backButton', () => {
       if (previewImageUrl) {
         setPreviewImageUrl(null);
-      } else if (convertTarget) {
-        setConvertTarget(null);
       } else if (serverModalOpen) {
         setServerModalOpen(false);
       } else if (settingsOpen) {
@@ -187,7 +178,6 @@ export function App() {
     };
   }, [
     previewImageUrl,
-    convertTarget,
     serverModalOpen,
     settingsOpen,
     mobileComposerOpen,
@@ -361,7 +351,6 @@ export function App() {
                   onDeleteMemo={memosState.deleteMemo}
                   onReorderMemos={memosState.reorderMemos}
                   onDragStateChange={setIsDraggingSort}
-                  onConvertMemo={setConvertTarget}
                   onPreviewImage={setPreviewImageUrl}
                   hasAppUpdate={appUpdate.hasUpdate}
                   onOpenSettings={() => setSettingsOpen(true)}
@@ -429,7 +418,6 @@ export function App() {
                 onDeleteMemo={memosState.deleteMemo}
                 onReorderMemos={memosState.reorderMemos}
                 onDragStateChange={setIsDraggingSort}
-                onConvertMemo={setConvertTarget}
                 onPreviewImage={setPreviewImageUrl}
                 hasAppUpdate={appUpdate.hasUpdate}
                 onOpenSettings={() => setSettingsOpen(true)}
@@ -539,16 +527,6 @@ export function App() {
       )}
 
       {/* Modals & Toasts */}
-      <ConvertModal
-        memo={convertTarget}
-        checklists={checklistsState.checklists}
-        onClose={() => setConvertTarget(null)}
-        onConfirm={async (memoId, input) => {
-          const res = await memosState.convertToChecklist(memoId, input);
-          setSelectedChecklistId(res.checklistId);
-        }}
-      />
-
       <SettingsModal
         open={settingsOpen}
         theme={theme}

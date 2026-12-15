@@ -3,13 +3,11 @@ import {
   useRef,
   useState,
   type ChangeEvent,
-  type ClipboardEvent,
-  type KeyboardEvent,
   type SetStateAction,
 } from 'react';
-import { ImagePlus, Loader2, RotateCcw, Send, X } from 'lucide-react';
+import { ImagePlus, Link2, Loader2, RotateCcw, Send, X } from 'lucide-react';
 import { MAX_MEMO_IMAGES, type UploadedImageResponse } from '@pocket-note/shared';
-import { pasteTaskLink } from '../lib/pasteTaskLink';
+import { RichLinkInput, type RichLinkInputHandle } from './RichLinkInput';
 
 export interface ComposerDraftState {
   content: string;
@@ -52,8 +50,9 @@ export function MemoComposer({
   const [uploadingCount, setUploadingCount] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [hasSelection, setHasSelection] = useState(false);
 
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const richInputRef = useRef<RichLinkInputHandle>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const isControlled = Boolean(controlledDraft && onDraftChange);
@@ -95,17 +94,9 @@ export function MemoComposer({
 
   useEffect(() => {
     if (autoFocus) {
-      textareaRef.current?.focus();
+      richInputRef.current?.focus();
     }
   }, [autoFocus]);
-
-  // Auto-grow textarea height immediately without lagged transition
-  useEffect(() => {
-    const el = textareaRef.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${Math.min(el.scrollHeight, 240)}px`;
-  }, [content]);
 
   const handleFiles = async (files: File[]) => {
     if (disabled || files.length === 0) return;
@@ -135,21 +126,6 @@ export function MemoComposer({
     const list = e.target.files ? Array.from(e.target.files) : [];
     e.target.value = '';
     void handleFiles(list);
-  };
-
-  const handlePaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
-    if (disabled) return;
-    const items = Array.from(e.clipboardData?.items ?? []);
-    const imageFiles = items
-      .filter((it) => it.kind === 'file' && it.type.startsWith('image/'))
-      .map((it) => it.getAsFile())
-      .filter((f): f is File => Boolean(f));
-    if (imageFiles.length > 0) {
-      e.preventDefault();
-      void handleFiles(imageFiles);
-      return;
-    }
-    pasteTaskLink(setDraftContent)(e);
   };
 
   const canSend =
@@ -186,13 +162,6 @@ export function MemoComposer({
     }
   };
 
-  const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-      e.preventDefault();
-      void handleSend();
-    }
-  };
-
   return (
     <div className="composer-card">
       {failedBanner && (
@@ -220,17 +189,19 @@ export function MemoComposer({
         </div>
       )}
 
-      <textarea
-        ref={textareaRef}
+      <RichLinkInput
+        ref={richInputRef}
+        multiline
         className="composer-textarea"
         placeholder={disabled ? '离线只读' : placeholder}
         value={content}
         disabled={disabled}
-        onChange={(e) => setDraftContent(e.target.value)}
-        onPaste={handlePaste}
-        onKeyDown={handleKeyDown}
-        rows={2}
-        aria-label="随手记输入框"
+        autoFocus={autoFocus}
+        ariaLabel="随手记输入框"
+        onChange={setDraftContent}
+        onPasteImages={(files) => void handleFiles(files)}
+        onSubmitShortcut={() => void handleSend()}
+        onSelectionChange={setHasSelection}
       />
 
       {images.length > 0 && (
@@ -284,6 +255,18 @@ export function MemoComposer({
             <span>
               {uploadingCount > 0 ? `上传中 (${uploadingCount})` : '图片'}
             </span>
+          </button>
+          <button
+            type="button"
+            className={`btn-ghost smart-paste-btn ${hasSelection ? 'active' : ''}`}
+            disabled={disabled}
+            title="选中文字后点击，自动嵌入剪贴板链接"
+            onPointerDown={(e) => e.preventDefault()}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => void richInputRef.current?.applySmartPaste()}
+          >
+            <Link2 size={16} />
+            <span>智能粘贴</span>
           </button>
           <span className="composer-hint desktop-only">
             Ctrl+V 贴图 · Ctrl+Enter 发送

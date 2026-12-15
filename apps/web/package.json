@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@capacitor/app": "^7.0.0",
+    "@capacitor/clipboard": "^7.0.4",
     "@capacitor/core": "^7.0.0",
     "@capacitor/preferences": "^7.0.0",
     "@capgo/capacitor-updater": "^7.53.0",
