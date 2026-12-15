@@ -174,19 +174,23 @@ export function MemosPage({
       `[data-sort-id="${CSS.escape(request.id)}"]`,
     );
     if (!card) return;
-    const timing = { duration: 285, easing: 'cubic-bezier(.25,.7,.35,1)' };
+    const timing = { duration: 440, direction: request.pinned ? 'normal' : 'reverse' } as const;
+    const contact = 0.72;
     const stroke = [
-      { transform: 'none' },
-      { transform: 'translateY(-4px) rotate(-18deg)', offset: 0.4 },
-      { transform: 'translateY(1px) rotate(3deg)', offset: 0.72 },
+      { transform: 'none', easing: 'ease-out' },
+      { transform: 'translateY(-4px) rotate(-18deg)', offset: 0.4, easing: 'ease-in' },
+      { transform: 'translateY(1px) rotate(3deg)', offset: contact, easing: 'ease-out' },
       { transform: 'none' },
     ];
-    card.querySelector('.memo-pin-btn svg')?.animate(stroke, {
-      ...timing, direction: request.pinned ? 'normal' : 'reverse',
-    });
+    card.querySelector('.memo-pin-btn svg')?.animate(stroke, timing);
     card.animate([
-      { translate: '0 0' },
-      { translate: request.pinned ? '0 2px' : '0 -2px', backgroundColor: 'var(--accent-soft)', offset: 0.72 },
+      { translate: '0 0', easing: 'ease-in' },
+      {
+        translate: request.pinned ? '0 2px' : '0 -2px',
+        backgroundColor: 'var(--accent-soft)',
+        offset: contact,
+        easing: 'ease-out',
+      },
       { translate: '0 0' },
     ], timing);
   }, [flipKey, normalSort.containerRef, pinnedSort.containerRef]);

@@ -44,7 +44,7 @@ html[data-theme-reveal]::view-transition-new(root) {
 
 @media (prefers-reduced-motion: no-preference) {
   html[data-theme-reveal]::view-transition-new(root) {
-    animation: theme-reveal 420ms cubic-bezier(.22,.68,.25,1) both;
+    animation: theme-reveal 500ms cubic-bezier(.22,.68,.25,1) both;
   }
 
   html[data-theme-reveal] *,
