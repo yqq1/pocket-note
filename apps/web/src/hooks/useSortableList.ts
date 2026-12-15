@@ -16,8 +16,12 @@ const TOUCH_CANCEL_MOVE_PX = 8;
 const MOUSE_START_MOVE_PX = 4;
 const EDGE_SCROLL_ZONE_PX = 64;
 const EDGE_SCROLL_MAX_PX_PER_SEC = 560;
-const DROP_SETTLE_MS = 160;
-const LIFT_SCALE = 1.008;
+const DROP_SETTLE_MS = 210;
+const LIFT_SCALE = 1.028;
+
+function paperTransform(y: number, angle: number, scale: number) {
+  return `translate3d(0, ${y}px, 0) rotate(${angle}deg) scale(${scale})`;
+}
 
 interface UseSortableListOptions {
   ids: string[];
@@ -69,21 +73,23 @@ function moveArrayItem<T>(arr: T[], from: number, to: number): T[] {
 
 function runDropSettlement(
   el: HTMLElement,
-  prevTop: number,
+  previousCenter: number,
+  fromAngle: number,
   fromScale: number,
   activeAnims: Map<string, Animation>,
   id: string,
 ) {
   if (prefersReducedMotion()) return;
-  const finalTop = el.getBoundingClientRect().top;
-  const dy = prevTop - finalTop;
-  if (Math.abs(dy) < 1 && Math.abs(fromScale - 1) < 0.001) return;
+  // Rotation changes the bounding box edges but preserves its center.
+  const rect = el.getBoundingClientRect();
+  const dy = previousCenter - (rect.top + rect.height / 2);
+  if (Math.abs(dy) < 1 && fromScale === 1 && fromAngle === 0) return;
 
   activeAnims.get(id)?.cancel();
   const anim = el.animate(
     [
-      { transform: `translate3d(0, ${dy}px, 0) scale(${fromScale})` },
-      { transform: 'translate3d(0, 0, 0) scale(1)' },
+      { transform: paperTransform(dy, fromAngle, fromScale) },
+      { transform: paperTransform(0, 0, 1) },
     ],
     {
       duration: DROP_SETTLE_MS,
@@ -129,7 +135,8 @@ export function useSortableList({
   const dropAnimsRef = useRef<Map<string, Animation>>(new Map());
   const pendingDropRef = useRef<{
     id: string;
-    prevTop: number;
+    previousCenter: number;
+    fromAngle: number;
     fromScale: number;
   } | null>(null);
 
@@ -155,7 +162,8 @@ export function useSortableList({
     if (node) {
       runDropSettlement(
         node,
-        pending.prevTop,
+        pending.previousCenter,
+        pending.fromAngle,
         pending.fromScale,
         dropAnimsRef.current,
         pending.id,
@@ -217,7 +225,10 @@ export function useSortableList({
 
       const reduced = prefersReducedMotion();
       const tallCard = draggedMetric.height > window.innerHeight * 0.55;
-      const liftScale = reduced || tallCard ? 1 : LIFT_SCALE;
+      const lift = !reduced && !tallCard;
+      let liftScale = 1;
+      let angle = 0;
+      let previousY = initialClientY;
 
       const scrollParent = findScrollParent(container);
       const startScrollTop = scrollParent?.scrollTop ?? 0;
@@ -226,6 +237,7 @@ export function useSortableList({
       let targetIndex = startIndex;
       let frameRaf = 0;
       let lastFrameTime = performance.now();
+      const liftStart = lastFrameTime;
       let dirtyPosition = false;
       let ended = false;
 
@@ -253,7 +265,7 @@ export function useSortableList({
           m.el.style.transition = reduced
             ? 'none'
             : 'box-shadow 120ms cubic-bezier(0.2, 0, 0, 1), border-color 120ms cubic-bezier(0.2, 0, 0, 1)';
-          m.el.style.transform = `translate3d(0, 0, 0) scale(${liftScale})`;
+          m.el.style.transform = paperTransform(0, 0, 1);
         } else {
           m.el.classList.add('is-sorting-sibling');
         }
@@ -262,7 +274,7 @@ export function useSortableList({
       const updatePositions = () => {
         const scrollDelta = (scrollParent?.scrollTop ?? 0) - startScrollTop;
         const deltaY = latestClientY - initialClientY + scrollDelta;
-        draggedMetric.el.style.transform = `translate3d(0, ${deltaY}px, 0) scale(${liftScale})`;
+        draggedMetric.el.style.transform = paperTransform(deltaY, angle, liftScale);
 
         const draggedCenterY = draggedMetric.midY + deltaY;
         let nextIndex = startIndex;
@@ -335,6 +347,21 @@ export function useSortableList({
           }
         }
 
+        if (lift) {
+          const progress = Math.min(1, Math.max(0, (now - liftStart) / 140));
+          const scale = 1 + (LIFT_SCALE - 1) * (1 - (1 - progress) ** 3);
+          const velocity = (latestClientY - previousY) / (dtSec * 1000);
+          previousY = latestClientY;
+          const target = Math.max(-2.5, Math.min(2.5, velocity * 2));
+          const tilt = angle + (target - angle) * (1 - Math.exp(-dtSec / 0.055));
+          const nextAngle = Math.abs(tilt) < 0.01 ? 0 : tilt;
+          if (scale !== liftScale || nextAngle !== angle) {
+            liftScale = scale;
+            angle = nextAngle;
+            draggedMetric.el.style.setProperty('--lift-shadow-x', `${-angle * 2}px`);
+            dirtyPosition = true;
+          }
+        }
         if (dirtyPosition || scrolled) {
           dirtyPosition = false;
           updatePositions();
@@ -350,7 +377,9 @@ export function useSortableList({
         ended = true;
         window.cancelAnimationFrame(frameRaf);
 
-        const prevVisualTop = draggedMetric.el.getBoundingClientRect().top;
+        const bounds = draggedMetric.el.getBoundingClientRect();
+        const previousCenter = bounds.top + bounds.height / 2;
+        draggedMetric.el.style.removeProperty('--lift-shadow-x');
 
         for (const m of metrics) {
           m.el.classList.remove('is-dragging-card', 'is-sorting-sibling');
@@ -380,7 +409,8 @@ export function useSortableList({
         if (commit && targetIndex !== startIndex) {
           pendingDropRef.current = {
             id,
-            prevTop: prevVisualTop,
+            previousCenter,
+            fromAngle: angle,
             fromScale: liftScale,
           };
           const reordered = moveArrayItem(currentIds, startIndex, targetIndex);
@@ -388,7 +418,8 @@ export function useSortableList({
         } else {
           runDropSettlement(
             draggedMetric.el,
-            prevVisualTop,
+            previousCenter,
+            angle,
             liftScale,
             dropAnimsRef.current,
             id,

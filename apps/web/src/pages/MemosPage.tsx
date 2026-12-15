@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { prefersReducedMotion } from '../hooks/useReducedMotion';
 import {
   ChevronDown,
   PenLine,
@@ -155,6 +156,40 @@ export function MemosPage({
           ? grouped.abandoned.map((m) => `a:${getStableKey(m.id)}`)
           : []),
       ].join('|');
+
+  // A pin change remounts the card in another group. Only animate local actions.
+  const pendingPin = useRef<{ id: string; pinned: boolean } | null>(null);
+  const updateCard: MemosPageProps['onUpdateMemo'] = (id, patch) => {
+    if (patch.status === 'pinned' || patch.status === 'normal') {
+      pendingPin.current = { id, pinned: patch.status === 'pinned' };
+    }
+    return onUpdateMemo(id, patch);
+  };
+  useLayoutEffect(() => {
+    const request = pendingPin.current;
+    pendingPin.current = null;
+    if (!request || prefersReducedMotion()) return;
+    const group = request.pinned ? pinnedSort.containerRef : normalSort.containerRef;
+    const card = group.current?.querySelector<HTMLElement>(
+      `[data-sort-id="${CSS.escape(request.id)}"]`,
+    );
+    if (!card) return;
+    const timing = { duration: 285, easing: 'cubic-bezier(.25,.7,.35,1)' };
+    const stroke = [
+      { transform: 'none' },
+      { transform: 'translateY(-4px) rotate(-18deg)', offset: 0.4 },
+      { transform: 'translateY(1px) rotate(3deg)', offset: 0.72 },
+      { transform: 'none' },
+    ];
+    card.querySelector('.memo-pin-btn svg')?.animate(stroke, {
+      ...timing, direction: request.pinned ? 'normal' : 'reverse',
+    });
+    card.animate([
+      { translate: '0 0' },
+      { translate: request.pinned ? '0 2px' : '0 -2px', backgroundColor: 'var(--accent-soft)', offset: 0.72 },
+      { translate: '0 0' },
+    ], timing);
+  }, [flipKey, normalSort.containerRef, pinnedSort.containerRef]);
 
   return (
     <div className="memos-scroll">
@@ -325,7 +360,7 @@ export function MemosPage({
                         dragHandleProps={pinnedSort.getHandleMouseProps(memo.id)}
                         memo={memo}
                         disabled={isOffline}
-                        onUpdate={onUpdateMemo}
+                        onUpdate={updateCard}
                         onDelete={onDeleteMemo}
                         onConvert={onConvertMemo}
                         onPreviewImage={onPreviewImage}
@@ -357,7 +392,7 @@ export function MemosPage({
                         dragHandleProps={normalSort.getHandleMouseProps(memo.id)}
                         memo={memo}
                         disabled={isOffline}
-                        onUpdate={onUpdateMemo}
+                        onUpdate={updateCard}
                         onDelete={onDeleteMemo}
                         onConvert={onConvertMemo}
                         onPreviewImage={onPreviewImage}

@@ -190,7 +190,7 @@ export function MemoCard({
               {!isAbandoned && (
                 <button
                   type="button"
-                  className={`icon-btn ${isPinned ? 'active' : ''}`}
+                  className={`icon-btn memo-pin-btn ${isPinned ? 'active' : ''}`}
                   disabled={disabled}
                   title={isPinned ? '取消置顶' : '置顶'}
                   aria-label={isPinned ? '取消置顶' : '置顶'}

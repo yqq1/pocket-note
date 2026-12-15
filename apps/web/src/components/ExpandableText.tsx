@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { prefersReducedMotion } from '../hooks/useReducedMotion';
 
 const EASE_EXPAND = 'cubic-bezier(0.32, 0.08, 0.24, 1)';
@@ -75,7 +76,12 @@ export function ExpandableText({ children }: { children: ReactNode }) {
     const targetHeight = content.getBoundingClientRect().height;
     if (!expanded) content.classList.remove('text-preview');
 
+    const clearEdge = () => {
+      wrapper.classList.remove('is-revealing');
+      wrapper.style.removeProperty('--preview-edge');
+    };
     const settle = () => {
+      clearEdge();
       if (expanded) releaseHeight(wrapper);
       else setClampApplied(true);
     };
@@ -88,8 +94,16 @@ export function ExpandableText({ children }: { children: ReactNode }) {
     const travel = Math.min(1, distance / Math.max(1, window.innerHeight));
     const duration = expanded ? 280 + 80 * travel : 220 + 60 * travel;
     wrapper.style.height = `${targetHeight}px`;
+    if (expanded) {
+      wrapper.classList.add('is-revealing');
+      wrapper.style.setProperty('--preview-edge', `${startHeight}px`);
+    }
     const anim = wrapper.animate(
-      [{ height: `${startHeight}px` }, { height: `${targetHeight}px` }],
+      [
+        { height: `${startHeight}px`, '--edge-fade': '0px' },
+        { '--edge-fade': '22px', offset: 0.25 },
+        { '--edge-fade': '0px', height: `${targetHeight}px` },
+      ],
       {
         duration,
         easing: expanded ? EASE_EXPAND : EASE_COLLAPSE,
@@ -102,6 +116,7 @@ export function ExpandableText({ children }: { children: ReactNode }) {
 
     return () => {
       stopFollowing?.();
+      clearEdge();
       anim.onfinish = null;
       anim.cancel();
     };
@@ -146,6 +161,7 @@ export function ExpandableText({ children }: { children: ReactNode }) {
           }}
         >
           {expanded ? '收起' : '展开全文'}
+          <ChevronDown size={14} aria-hidden="true" />
         </button>
       )}
     </>

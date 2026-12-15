@@ -1,0 +1,103 @@
+.check-box::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: 5px;
+  background: var(--accent-bg);
+  transform: scale(0);
+}
+
+.check-box.checked::before {
+  transform: scale(1);
+}
+
+.check-box svg {
+  position: relative;
+}
+
+/* Keep a single continuous stroke across wrapped lines and inline links. */
+.check-title-ink {
+  background: linear-gradient(currentColor, currentColor) left 54% /
+    var(--strike-width, 0%) 1px no-repeat;
+}
+
+.text-preview-toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+@property --edge-fade {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes theme-reveal {
+  from { clip-path: circle(0 at var(--reveal-origin)); }
+  to { clip-path: circle(var(--reveal-radius) at var(--reveal-origin)); }
+}
+
+html[data-theme-reveal]::view-transition-old(root),
+html[data-theme-reveal]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-theme-reveal]::view-transition-new(root) {
+    animation: theme-reveal 420ms cubic-bezier(.22,.68,.25,1) both;
+  }
+
+  html[data-theme-reveal] *,
+  html[data-theme-reveal] {
+    transition-property: none !important;
+  }
+
+  .check-box::before {
+    transition: transform 145ms var(--ease-feedback);
+  }
+
+  .check-title-ink {
+    transition: background-size 160ms var(--ease-feedback);
+  }
+
+  .checked .check-title-ink {
+    transition: background-size 220ms cubic-bezier(.35,.05,.25,1) 65ms;
+  }
+
+  .expandable-body.is-revealing {
+    mask-image: linear-gradient(black max(var(--preview-edge), 100% - var(--edge-fade)), transparent);
+  }
+
+  :is(.memo-row, .check-item-row):has(.expandable-body.is-revealing) {
+    border-color: color-mix(in srgb, var(--accent-text) 42%, transparent);
+  }
+
+  .text-preview-toggle svg {
+    transition: transform 230ms var(--ease-enter);
+  }
+
+  :is(.icon-btn, .nav-item, .btn-secondary, .btn-ghost, .search-clear) > svg,
+  .search-box-icon {
+    transition: transform 180ms var(--ease-feedback), scale 140ms var(--ease-feedback);
+  }
+
+  :is(.icon-btn, .nav-item, .btn-secondary, .btn-ghost, .search-clear):active:not(:disabled) > svg {
+    scale: .9;
+    transition-duration: var(--duration-press);
+  }
+
+  .search-box:focus-within .search-box-icon,
+  .icon-btn.active .lucide-search {
+    transform: scale(1.1) rotate(-10deg);
+    color: var(--accent-text);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    button:hover:enabled > .lucide-pencil { transform: translateY(-1px) rotate(-12deg); }
+    button:hover:enabled > .lucide-trash-2 { transform: rotate(9deg); }
+    button:hover:enabled > .lucide-copy { transform: translate(2px, -2px); }
+    button:hover:enabled > .lucide-settings { transform: rotate(35deg); }
+    button:hover:enabled > .lucide-check { transform: scale(1.12); }
+    .search-box:hover .search-box-icon { transform: scale(1.1) rotate(-10deg); }
+  }
+}

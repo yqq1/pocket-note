@@ -18,6 +18,7 @@ import { AnimatedOverlay } from '../components/AnimatedOverlay';
 import { RichText } from '../components/RichText';
 import { ExpandableText } from '../components/ExpandableText';
 import { useSortableList } from '../hooks/useSortableList';
+import { prefersReducedMotion } from '../hooks/useReducedMotion';
 import { pasteTaskLink } from '../lib/pasteTaskLink';
 
 interface ChecklistsPageProps {
@@ -469,7 +470,17 @@ export function ChecklistsPage({
                       className={`btn-ghost ${isAllDone ? 'reset-highlight' : ''}`}
                       disabled={isOffline || activeChecklist.checkedCount === 0}
                       title="一键取消全部勾选（方便下次复用）"
-                      onClick={() => void onResetChecklist(activeChecklist.id)}
+                      onClick={(event) => {
+                        if (!prefersReducedMotion()) {
+                          const icon = event.currentTarget.querySelector('svg');
+                          icon?.getAnimations().forEach((animation) => animation.cancel());
+                          icon?.animate(
+                            [{ rotate: '0deg' }, { rotate: '-155deg', offset: 0.55 }, { rotate: '0deg' }],
+                            { duration: 360, easing: 'ease-in-out' },
+                          );
+                        }
+                        void onResetChecklist(activeChecklist.id);
+                      }}
                     >
                       <RotateCcw size={15} />
                       <span className="desktop-only">重置勾选</span>
@@ -605,7 +616,8 @@ export function ChecklistsPage({
                               >
                                 <path
                                   className="check-mark-path"
-                                  d="M3.2 8.4L6.6 11.8L12.8 4.8"
+                                  pathLength={1}
+                                  d="M2.4 8.1 Q4.6 9.5 6.3 12 Q9.1 7.2 13.6 3.6"
                                   stroke="currentColor"
                                   strokeWidth="2.4"
                                   strokeLinecap="round"
@@ -684,7 +696,7 @@ export function ChecklistsPage({
                               >
                                 <ExpandableText>
                                   <div className="check-item-title">
-                                    <RichText text={item.title} />
+                                    <span className="check-title-ink"><RichText text={item.title} /></span>
                                   </div>
                                   {item.note && (
                                     <div className="check-item-note">

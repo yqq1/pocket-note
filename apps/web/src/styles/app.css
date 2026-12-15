@@ -124,7 +124,9 @@ textarea::placeholder {
 }
 
 .field-label {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 3px;
   font-size: 13px;
   font-weight: 500;
   color: var(--text-secondary);
@@ -1355,9 +1357,8 @@ textarea::placeholder {
   align-items: center;
   justify-content: center;
   color: var(--accent-fg);
-  background: transparent;
-  transition: background-color 120ms var(--ease-feedback),
-    border-color 120ms var(--ease-feedback),
+  position: relative;
+  transition: border-color 120ms var(--ease-feedback),
     transform 140ms var(--ease-feedback);
 }
 
@@ -1379,7 +1380,6 @@ textarea::placeholder {
 }
 
 .check-box.checked {
-  background: var(--accent-bg);
   border-color: var(--accent-bg);
 }
 
@@ -1388,8 +1388,8 @@ textarea::placeholder {
 }
 
 .check-mark-path {
-  stroke-dasharray: 24;
-  stroke-dashoffset: 24;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
   opacity: 0;
   transition: stroke-dashoffset 100ms var(--ease-feedback),
     opacity 80ms var(--ease-feedback);
@@ -1398,8 +1398,8 @@ textarea::placeholder {
 .check-box.checked .check-mark-path {
   stroke-dashoffset: 0;
   opacity: 1;
-  transition: stroke-dashoffset 140ms var(--ease-feedback),
-    opacity 90ms var(--ease-feedback);
+  transition: stroke-dashoffset 185ms cubic-bezier(.52,.05,.65,1) 30ms,
+    opacity 90ms var(--ease-feedback) 30ms;
 }
 
 .check-item-body {
@@ -1418,7 +1418,7 @@ textarea::placeholder {
 
 .check-item-row.checked .check-item-title {
   color: var(--text-muted);
-  text-decoration: line-through;
+  --strike-width: 100%;
 }
 
 .check-item-note {
@@ -2344,7 +2344,7 @@ body.is-sorting-drag {
 
 .is-dragging-card {
   border-color: var(--accent-border) !important;
-  box-shadow: var(--shadow-float) !important;
+  box-shadow: var(--shadow-float), var(--lift-shadow-x, 0px) 12px 22px -12px rgb(25 20 12 / 22%) !important;
   cursor: grabbing;
   will-change: transform;
 }
@@ -2433,6 +2433,7 @@ body.is-sorting-drag {
   .abandoned-chevron,
   .is-sorting-sibling,
   .check-box,
+  .check-box.checked .check-mark-path,
   .check-mark-path {
     transition: none;
   }

@@ -23,7 +23,7 @@ interface SettingsModalProps {
   stats: AppStats | null;
   statsLoading: boolean;
   appUpdate?: AppUpdateState;
-  onChangeTheme: (mode: ThemeMode) => void;
+  onChangeTheme: (mode: ThemeMode, event: React.MouseEvent<HTMLButtonElement>) => void;
   onChangeServer: () => void;
   onLogout: () => void;
   onClose: () => void;
@@ -154,7 +154,7 @@ export function SettingsModal({
                 key={val}
                 type="button"
                 className={`segmented-btn ${theme === val ? 'active' : ''}`}
-                onClick={() => onChangeTheme(val)}
+                onClick={(event) => onChangeTheme(val, event)}
               >
                 {label}
               </button>
