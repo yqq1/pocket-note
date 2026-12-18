@@ -111,6 +111,7 @@ export function ChecklistsPage({
   const [mobileItemNote, setMobileItemNote] = useState('');
   const mobileItemInputRef = useRef<RichLinkInputHandle>(null);
 
+  const [erasing, setErasing] = useState(false);
   const [justToggledId, setJustToggledId] = useState<string | null>(null);
   const [justCompletedId, setJustCompletedId] = useState<string | null>(null);
   const togglePulseTimerRef = useRef<number | null>(null);
@@ -145,6 +146,7 @@ export function ChecklistsPage({
     setRenaming(false);
     setConfirmDeleteList(false);
     setEditingItemId(null);
+    setErasing(false);
     setJustToggledId(null);
     setJustCompletedId(null);
   }, [activeChecklist?.id]);
@@ -170,6 +172,7 @@ export function ChecklistsPage({
     nextChecked: boolean,
   ) => {
     if (isOffline) return;
+    setErasing(false);
     if (nextChecked) {
       setJustToggledId(item.id);
       if (togglePulseTimerRef.current !== null) {
@@ -495,6 +498,7 @@ export function ChecklistsPage({
                       title="一键取消全部勾选（方便下次复用）"
                       onClick={(event) => {
                         if (!prefersReducedMotion()) {
+                          setErasing(true);
                           const icon = event.currentTarget.querySelector('svg');
                           icon?.getAnimations().forEach((animation) => animation.cancel());
                           icon?.animate(
@@ -588,7 +592,7 @@ export function ChecklistsPage({
                     <p className="empty-state-title">清单还是空的</p>
                   </div>
                 ) : (
-                  <div className="checklist-items-list" ref={itemSort.containerRef}>
+                  <div className="checklist-items-list" data-erasing={erasing || undefined} ref={itemSort.containerRef}>
                     {activeChecklist.items.map((item) => {
                       const isEditing = editingItemId === item.id;
                       const canDragItem =

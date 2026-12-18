@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { Memo, MemoStatus, UploadedImageResponse } from '@pocket-note/shared';
 import { AnimatedOverlay } from '../components/AnimatedOverlay';
+import { MemoSearch } from '../components/MemoSearch';
 import { MemoCard } from '../components/MemoCard';
 import { MemoComposer, type ComposerDraftState } from '../components/MemoComposer';
 import { FlipList } from '../components/FlipList';
@@ -115,6 +116,13 @@ export function MemosPage({
     onSetMobileComposerOpen(true);
   };
 
+  const searchToggle = useRef<HTMLButtonElement>(null);
+  const showSearch = mobileSearchOpen || searchQuery.length > 0;
+  const collapseSearch = () => {
+    setMobileSearchOpen(false);
+    onSearchChange('');
+    searchToggle.current?.focus({ preventScroll: true });
+  };
   const hasQuery = searchQuery.trim().length > 0;
   const totalVisible =
     grouped.pinned.length + grouped.normal.length + grouped.abandoned.length;
@@ -206,40 +214,15 @@ export function MemosPage({
           </h1>
 
           <div className="topbar-tools">
-            {/* Desktop inline search */}
-            <div className="search-box desktop-only">
-              <Search size={15} className="search-box-icon" />
-              <input
-                type="search"
-                className="search-input"
-                placeholder="搜索随手记..."
-                value={searchQuery}
-                onChange={(e) => onSearchChange(e.target.value)}
-                aria-label="搜索随手记"
-              />
-              {hasQuery && (
-                <button
-                  type="button"
-                  className="search-clear"
-                  aria-label="清空搜索"
-                  onClick={() => onSearchChange('')}
-                >
-                  <X size={13} />
-                </button>
-              )}
-            </div>
-
-            {/* Mobile search toggle & settings */}
+            <MemoSearch value={searchQuery} onChange={onSearchChange} />
             <button
+              ref={searchToggle}
               type="button"
-              className={`icon-btn mobile-only ${mobileSearchOpen || hasQuery ? 'active' : ''}`}
+              className={`icon-btn mobile-only ${showSearch ? 'active' : ''}`}
               aria-label="搜索"
-              onClick={() => {
-                if (mobileSearchOpen && hasQuery) {
-                  onSearchChange('');
-                }
-                setMobileSearchOpen((v) => !v);
-              }}
+              aria-controls="mobile-search"
+              aria-expanded={showSearch}
+              onClick={() => showSearch ? collapseSearch() : setMobileSearchOpen(true)}
             >
               <Search size={19} />
             </button>
@@ -255,31 +238,21 @@ export function MemosPage({
           </div>
         </header>
 
-        {(mobileSearchOpen || hasQuery) && (
-          <div className="mobile-search-bar mobile-only">
-            <div className="search-box">
-              <Search size={16} className="search-box-icon" />
-              <input
-                type="search"
-                className="search-input"
-                placeholder="输入关键词搜索..."
-                value={searchQuery}
-                onChange={(e) => onSearchChange(e.target.value)}
-                autoFocus={mobileSearchOpen}
-              />
-              {hasQuery && (
-                <button
-                  type="button"
-                  className="search-clear"
-                  aria-label="清空搜索"
-                  onClick={() => onSearchChange('')}
-                >
-                  <X size={14} />
-                </button>
-              )}
-            </div>
-          </div>
-        )}
+        <div
+          id="mobile-search"
+          className="mobile-search-bar mobile-only"
+          inert={!showSearch}
+        >
+          <MemoSearch
+            mobileOpen={mobileSearchOpen}
+            value={searchQuery}
+            onChange={(value) => {
+              setMobileSearchOpen(true);
+              onSearchChange(value);
+            }}
+            onCollapse={collapseSearch}
+          />
+        </div>
 
         {/* Desktop inline instant composer */}
         <div className="desktop-only">

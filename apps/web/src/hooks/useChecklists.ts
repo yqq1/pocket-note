@@ -1,28 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { Checklist } from '@pocket-note/shared';
 import { ApiClient, ApiError } from '../lib/api-client';
 import { readCachedChecklists, writeCachedChecklists } from '../lib/storage';
-
-// Toggle responses can arrive out of order across items in the same list.
-function applyCheck(
-  list: Checklist,
-  itemId: string,
-  checked: boolean,
-  updatedAt?: number,
-): Checklist {
-  const items = list.items.map((item) => {
-    if (item.id !== itemId) return item;
-    if (updatedAt !== undefined && item.updatedAt > updatedAt) return item;
-    return { ...item, checked, updatedAt: updatedAt ?? item.updatedAt };
-  });
-  return {
-    ...list,
-    items,
-    checkedCount: items.filter((item) => item.checked).length,
-    updatedAt:
-      updatedAt === undefined ? list.updatedAt : Math.max(list.updatedAt, updatedAt),
-  };
-}
+import { useChecklistChecks } from './useChecklistChecks';
 
 interface UseChecklistsOptions {
   api: ApiClient;
@@ -40,35 +20,8 @@ export function useChecklists({
   const [checklists, setChecklists] = useState<Checklist[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const checklistsRef = useRef<Checklist[]>(checklists);
-  checklistsRef.current = checklists;
-
-  // Per-item serialized toggle state to guarantee last user intent wins even under out-of-order HTTP responses
-  const itemToggleMapRef = useRef<
-    Map<string, { desired: boolean; inFlight: boolean; seq: number }>
-  >(new Map());
-
-  const mergeWithActiveToggles = useCallback(
-    (checklist: Checklist): Checklist => {
-      let overridden = false;
-      const items = checklist.items.map((it) => {
-        const pending = itemToggleMapRef.current.get(
-          `${checklist.id}:${it.id}`,
-        );
-        if (pending && pending.inFlight && it.checked !== pending.desired) {
-          overridden = true;
-          return { ...it, checked: pending.desired };
-        }
-        return it;
-      });
-      if (!overridden) return checklist;
-      return {
-        ...checklist,
-        items,
-        checkedCount: items.filter((i) => i.checked).length,
-      };
-    },
-    [],
+  const { mergeWithActiveToggles, toggleItem, resetChecklist } = useChecklistChecks(
+    api, checklists, setChecklists, setError, onOnline, onOffline,
   );
 
   const fetchChecklists = useCallback(async () => {
@@ -173,43 +126,6 @@ export function useChecklists({
     [api, checklists, onOnline, onOffline],
   );
 
-  const resetChecklist = useCallback(
-    async (id: string) => {
-      const snapshot = checklistsRef.current;
-      for (const [key, entry] of itemToggleMapRef.current.entries()) {
-        if (key.startsWith(`${id}:`)) {
-          entry.desired = false;
-          entry.seq += 1;
-        }
-      }
-      setChecklists((prev) =>
-        prev.map((c) =>
-          c.id === id
-            ? {
-                ...c,
-                checkedCount: 0,
-                items: c.items.map((item) => ({ ...item, checked: false })),
-              }
-            : c,
-        ),
-      );
-      try {
-        const updated = await api.resetChecklist(id);
-        setChecklists((prev) => {
-          const next = prev.map((c) => (c.id === id ? updated : c));
-          void writeCachedChecklists(next);
-          return next;
-        });
-        onOnline();
-      } catch (err) {
-        setChecklists(snapshot);
-        if (err instanceof ApiError && err.isNetworkError) onOffline();
-        setError(err instanceof Error ? err.message : '重置失败');
-      }
-    },
-    [api, onOnline, onOffline],
-  );
-
   const duplicateChecklist = useCallback(
     async (id: string) => {
       const created = await api.duplicateChecklist(id);
@@ -238,67 +154,6 @@ export function useChecklists({
       return res.item;
     },
     [api, onOnline],
-  );
-
-  const toggleItem = useCallback(
-    async (checklistId: string, itemId: string, checked: boolean) => {
-      const key = `${checklistId}:${itemId}`;
-      const existing = itemToggleMapRef.current.get(key);
-      const entry = existing ?? {
-        desired: checked,
-        inFlight: false,
-        seq: 0,
-      };
-      entry.desired = checked;
-      entry.seq += 1;
-      itemToggleMapRef.current.set(key, entry);
-
-      const apply = (value: boolean, updatedAt?: number) => {
-        setChecklists((prev) => {
-          const next = prev.map((c) =>
-            c.id === checklistId ? applyCheck(c, itemId, value, updatedAt) : c,
-          );
-          void writeCachedChecklists(next);
-          return next;
-        });
-      };
-      apply(checked);
-
-      if (entry.inFlight) return;
-      entry.inFlight = true;
-
-      let lastSent: boolean | null = null;
-      try {
-        while (lastSent !== entry.desired) {
-          const targetChecked: boolean = entry.desired;
-          const sentSeq: number = entry.seq;
-          lastSent = targetChecked;
-
-          try {
-            const res = await api.updateChecklistItem(checklistId, itemId, {
-              checked: targetChecked,
-            });
-            onOnline();
-            if (entry.seq === sentSeq) {
-              apply(res.item.checked, res.item.updatedAt);
-            }
-          } catch (err) {
-            if (entry.seq === sentSeq) {
-              apply(!targetChecked);
-              if (err instanceof ApiError && err.isNetworkError) onOffline();
-              setError(err instanceof Error ? err.message : '更新状态失败');
-              break;
-            }
-          }
-        }
-      } finally {
-        entry.inFlight = false;
-        if (itemToggleMapRef.current.get(key) === entry) {
-          itemToggleMapRef.current.delete(key);
-        }
-      }
-    },
-    [api, onOnline, onOffline],
   );
 
   const updateItem = useCallback(

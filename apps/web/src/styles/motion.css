@@ -385,3 +385,73 @@ html[data-theme-reveal]::view-transition-new(root) {
     }
   }
 }
+
+@keyframes stat-roll {
+  from { transform: translateY(var(--roll, 100%)); }
+  to { transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .stat-digits[data-down='true'] {
+    --roll: -100%;
+  }
+
+  .stat-roll {
+    animation: stat-roll 360ms cubic-bezier(.22,.72,.2,1) backwards;
+  }
+
+  .stat-roll::before {
+    content: attr(data-before);
+    position: absolute;
+    inset: 0;
+    transform: translateY(calc(-1 * var(--roll, 100%)));
+  }
+
+  .search-box.desktop-only {
+    transition: width 240ms var(--ease-enter);
+  }
+
+  .search-box.desktop-only:focus-within {
+    width: clamp(240px, 27vw, 320px);
+  }
+
+  .search-clear {
+    transition: opacity 130ms ease-out, scale 165ms var(--ease-feedback);
+  }
+
+  .search-clear:disabled { scale: .72; }
+
+  .mobile-search-bar {
+    transform-origin: right top;
+    transition: height 240ms var(--ease-enter), margin-bottom 240ms var(--ease-enter),
+      clip-path 260ms var(--ease-enter), opacity 160ms ease-out, visibility 0s;
+    clip-path: inset(-5px round 24px);
+  }
+
+  .mobile-search-bar[inert] {
+    clip-path: inset(0 0 0 92% round 24px);
+    transition-duration: 185ms, 185ms, 185ms, 130ms, 0s;
+    transition-delay: 0s, 0s, 0s, 0s, 185ms;
+  }
+
+  [data-erasing] .check-item-row:not(.checked) {
+    --wipe-delay: 100ms;
+  }
+
+  [data-erasing] .check-item-row:nth-child(-n+5) { --wipe-delay: 70ms; }
+  [data-erasing] .check-item-row:nth-child(-n+3) { --wipe-delay: 35ms; }
+  [data-erasing] .check-item-row:first-child { --wipe-delay: 0ms; }
+
+  [data-erasing] .check-item-row:not(.checked) .check-title-ink {
+    transition: background-size 260ms cubic-bezier(.35,.02,.23,1) var(--wipe-delay);
+  }
+
+  [data-erasing] .check-item-row:not(.checked) .check-mark-path {
+    transition: stroke-dashoffset 180ms ease-in-out var(--wipe-delay),
+      opacity 70ms ease-out calc(var(--wipe-delay) + 110ms);
+  }
+
+  [data-erasing] .check-item-row:not(.checked) .check-box::before {
+    transition: transform 135ms var(--ease-feedback) calc(var(--wipe-delay) + 125ms);
+  }
+}

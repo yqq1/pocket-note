@@ -18,7 +18,7 @@ export function useAppStats({ api, enabled, open }: UseAppStatsOptions) {
     let cancelled = false;
     void readCachedStats().then((cached) => {
       if (!cancelled && cached) {
-        setStats(cached);
+        setStats((current) => current ?? cached);
       }
     });
     return () => {

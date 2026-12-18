@@ -11,6 +11,7 @@ import type { AppStats } from '@pocket-note/shared';
 import type { AppUpdateState } from '../hooks/useAppUpdate';
 import type { ThemeMode } from '../lib/storage';
 import { formatRelativeTime } from '../lib/format';
+import { StatNumber } from './StatNumber';
 import { AnimatedOverlay } from './AnimatedOverlay';
 
 interface SettingsModalProps {
@@ -106,7 +107,7 @@ export function SettingsModal({
           <div className="stats-card">
             <div className="stats-companion tabular">
               {stats
-                ? `始于 ${formatStartedDate(stats.startedAt)} · 已陪伴 ${calcCompanionDays(stats.startedAt)} 天`
+                ? <>始于 {formatStartedDate(stats.startedAt)} · 已陪伴 <StatNumber value={calcCompanionDays(stats.startedAt)} /> 天</>
                 : statsLoading
                   ? '正在同步使用足迹...'
                   : '暂无离线缓存数据'}
@@ -114,25 +115,25 @@ export function SettingsModal({
             <div className="stats-grid">
               <div className="stats-cell">
                 <span className="stats-value tabular">
-                  {stats ? stats.memosCreated : '—'}
+                  <StatNumber value={stats?.memosCreated} />
                 </span>
                 <span className="stats-label">随手记记录</span>
               </div>
               <div className="stats-cell">
                 <span className="stats-value tabular">
-                  {stats ? stats.memosCompleted : '—'}
+                  <StatNumber value={stats?.memosCompleted} />
                 </span>
                 <span className="stats-label">随手记完成</span>
               </div>
               <div className="stats-cell">
                 <span className="stats-value tabular">
-                  {stats ? stats.checklistItemsChecked : '—'}
+                  <StatNumber value={stats?.checklistItemsChecked} />
                 </span>
                 <span className="stats-label">清单确认</span>
               </div>
               <div className="stats-cell">
                 <span className="stats-value tabular">
-                  {stats ? stats.checklistsCompleted : '—'}
+                  <StatNumber value={stats?.checklistsCompleted} />
                 </span>
                 <span className="stats-label">清单全完成</span>
               </div>
