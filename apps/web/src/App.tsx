@@ -232,10 +232,11 @@ export function App() {
           <span className="sidebar-brand-name">拾笺</span>
         </div>
 
-        <nav className="nav-list">
+        <nav className="nav-list" data-active={activeTab}>
           <button
             type="button"
             className={`nav-item ${activeTab === 'memos' ? 'active' : ''}`}
+            aria-current={activeTab === 'memos' ? 'page' : undefined}
             onClick={() => setActiveTab('memos')}
           >
             <PenLine size={17} />
@@ -246,6 +247,7 @@ export function App() {
           <button
             type="button"
             className={`nav-item ${activeTab === 'checklists' ? 'active' : ''}`}
+            aria-current={activeTab === 'checklists' ? 'page' : undefined}
             onClick={() => setActiveTab('checklists')}
           >
             <ListChecks size={17} />
@@ -325,81 +327,16 @@ export function App() {
           </div>
         )}
 
-        {isMobile ? (
-          <div className="mobile-pager-viewport" ref={pager.viewportRef}>
-            <div className="mobile-pager-track" ref={pager.trackRef}>
-              <div
-                className="mobile-pager-page"
-                aria-hidden={activeTab !== 'memos'}
-                inert={activeTab !== 'memos'}
-              >
-                <MemosPage
-                  grouped={memosState.grouped}
-                  allCount={memosState.allCount}
-                  loading={memosState.loading}
-                  isOffline={auth.isOffline}
-                  getStableKey={memosState.getStableKey}
-                  isEnteringKey={memosState.isEnteringKey}
-                  onEnterDone={memosState.clearEnteringKey}
-                  searchQuery={memosState.searchQuery}
-                  onSearchChange={memosState.setSearchQuery}
-                  mobileComposerOpen={mobileComposerOpen}
-                  onSetMobileComposerOpen={setMobileComposerOpen}
-                  onUploadImage={memosState.uploadImage}
-                  onCreateMemo={memosState.createMemo}
-                  onUpdateMemo={memosState.updateMemo}
-                  onDeleteMemo={memosState.deleteMemo}
-                  onReorderMemos={memosState.reorderMemos}
-                  onDragStateChange={setIsDraggingSort}
-                  onPreviewImage={setPreviewImageUrl}
-                  hasAppUpdate={appUpdate.hasUpdate}
-                  onOpenSettings={() => setSettingsOpen(true)}
-                />
-              </div>
-
-              <div
-                className="mobile-pager-page"
-                aria-hidden={activeTab !== 'checklists'}
-                inert={activeTab !== 'checklists'}
-              >
-                <ChecklistsPage
-                  mobile
-                  checklists={checklistsState.checklists}
-                  loading={checklistsState.loading}
-                  isOffline={auth.isOffline}
-                  selectedId={selectedChecklistId}
-                  mobileDetailOpen={mobileDetailOpen}
-                  mobileCreateListOpen={mobileCreateListOpen}
-                  onSetMobileCreateListOpen={setMobileCreateListOpen}
-                  mobileAddItemOpen={mobileAddItemOpen}
-                  onSetMobileAddItemOpen={setMobileAddItemOpen}
-                  onSelectChecklist={(id, openMobile) => {
-                    setSelectedChecklistId(id);
-                    if (openMobile !== undefined) {
-                      setMobileDetailOpen(openMobile);
-                    }
-                  }}
-                  onCreateChecklist={checklistsState.createChecklist}
-                  onRenameChecklist={checklistsState.renameChecklist}
-                  onDeleteChecklist={checklistsState.deleteChecklist}
-                  onResetChecklist={checklistsState.resetChecklist}
-                  onDuplicateChecklist={checklistsState.duplicateChecklist}
-                  onAddItem={checklistsState.addItem}
-                  onToggleItem={checklistsState.toggleItem}
-                  onUpdateItem={checklistsState.updateItem}
-                  onDeleteItem={checklistsState.deleteItem}
-                  onReorderChecklists={checklistsState.reorderChecklists}
-                  onReorderItems={checklistsState.reorderItems}
-                  onDragStateChange={setIsDraggingSort}
-                  hasAppUpdate={appUpdate.hasUpdate}
-                  onOpenSettings={() => setSettingsOpen(true)}
-                />
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div key={activeTab} className="view-stage">
-            {activeTab === 'memos' ? (
+        <div
+          className={isMobile ? 'mobile-pager-viewport' : 'view-stage'}
+          ref={pager.viewportRef}
+        >
+          <div className={isMobile ? 'mobile-pager-track' : 'desktop-pages'} ref={pager.trackRef}>
+            <div
+              className={isMobile ? 'mobile-pager-page' : 'desktop-page'}
+              aria-hidden={activeTab !== 'memos'}
+              inert={activeTab !== 'memos'}
+            >
               <MemosPage
                 grouped={memosState.grouped}
                 allCount={memosState.allCount}
@@ -422,8 +359,16 @@ export function App() {
                 hasAppUpdate={appUpdate.hasUpdate}
                 onOpenSettings={() => setSettingsOpen(true)}
               />
-            ) : (
+            </div>
+
+            <div
+              className={isMobile ? 'mobile-pager-page' : 'desktop-page'}
+              aria-hidden={activeTab !== 'checklists'}
+              inert={activeTab !== 'checklists'}
+            >
               <ChecklistsPage
+                mobile={isMobile}
+                active={activeTab === 'checklists'}
                 checklists={checklistsState.checklists}
                 loading={checklistsState.loading}
                 isOffline={auth.isOffline}
@@ -454,9 +399,9 @@ export function App() {
                 hasAppUpdate={appUpdate.hasUpdate}
                 onOpenSettings={() => setSettingsOpen(true)}
               />
-            )}
+            </div>
           </div>
-        )}
+        </div>
       </main>
 
       {/* Mobile Minimal Floating Bar: Bottom-Left Pager Dots + Bottom-Right Circular FAB */}

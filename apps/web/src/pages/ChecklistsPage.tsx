@@ -20,6 +20,7 @@ import {
   RichLinkInput,
   type RichLinkInputHandle,
 } from '../components/RichLinkInput';
+import { useChecklistSelectionMotion } from '../hooks/useChecklistSelectionMotion';
 import { ExpandableText } from '../components/ExpandableText';
 import { useSortableList } from '../hooks/useSortableList';
 import { prefersReducedMotion } from '../hooks/useReducedMotion';
@@ -30,6 +31,7 @@ interface ChecklistsPageProps {
   isOffline: boolean;
   selectedId: string | null;
   mobile?: boolean;
+  active: boolean;
   mobileDetailOpen: boolean;
   mobileCreateListOpen?: boolean;
   onSetMobileCreateListOpen?: (open: boolean) => void;
@@ -66,6 +68,7 @@ export function ChecklistsPage({
   isOffline,
   selectedId,
   mobile = false,
+  active,
   mobileDetailOpen,
   mobileCreateListOpen = false,
   onSetMobileCreateListOpen,
@@ -116,6 +119,9 @@ export function ChecklistsPage({
   const activeChecklist =
     checklists.find((c) => c.id === selectedId) ?? checklists[0] ?? null;
   const showDetail = mobile && mobileDetailOpen && Boolean(activeChecklist);
+  const { markerRef, detailRef } = useChecklistSelectionMotion(
+    active && !mobile ? activeChecklist?.id : undefined,
+  );
 
   const listSort = useSortableList({
     ids: checklists.map((c) => c.id),
@@ -142,6 +148,10 @@ export function ChecklistsPage({
     setJustToggledId(null);
     setJustCompletedId(null);
   }, [activeChecklist?.id]);
+
+  useEffect(() => {
+    if (!mobile && !active) setConfirmDeleteList(false);
+  }, [active, mobile]);
 
   useEffect(() => {
     return () => {
@@ -367,6 +377,7 @@ export function ChecklistsPage({
                   key={cl.id}
                   data-sort-id={cl.id}
                   role="button"
+                  aria-current={isSelected ? 'true' : undefined}
                   tabIndex={0}
                   className={`checklist-summary-item ${isSelected ? 'active' : ''} ${canDragList ? 'sortable-card' : ''}`}
                   {...(canDragList ? listSort.getCardTouchProps(cl.id) : undefined)}
@@ -378,6 +389,9 @@ export function ChecklistsPage({
                     }
                   }}
                 >
+                  {!mobile && isSelected && (
+                    <span ref={markerRef} className="checklist-marker" aria-hidden="true" />
+                  )}
                   {canDragList && (
                     <span
                       className="drag-handle summary-drag-handle"
@@ -412,7 +426,8 @@ export function ChecklistsPage({
 
       {/* Right detail pane (or full screen on mobile when detail is open) */}
       <section
-        key={!mobile && mobileDetailOpen ? activeChecklist?.id : undefined}
+        key={mobile ? undefined : activeChecklist?.id}
+        ref={detailRef}
         className="checklist-detail-pane"
         inert={mobile && !showDetail}
         aria-label="清单详情"
@@ -783,18 +798,22 @@ export function ChecklistsPage({
                       </button>
                     </div>
 
-                    {showNoteField && (
-                      <RichLinkInput
-                        multiline={false}
-                        inlineSmartPasteButton
-                        className="add-note-input"
-                        placeholder="备注（可选）"
-                        value={newItemNote}
-                        disabled={isOffline}
-                        onChange={setNewItemNote}
-                        onSubmitShortcut={() => void handleAddItem()}
-                        ariaLabel="新清单条目备注"
-                      />
+                    {!mobile && (
+                      <div className="add-note-slot" inert={!showNoteField}>
+                        <div>
+                          <RichLinkInput
+                            multiline={false}
+                            inlineSmartPasteButton
+                            className="add-note-input"
+                            placeholder="备注（可选）"
+                            value={newItemNote}
+                            disabled={isOffline}
+                            onChange={setNewItemNote}
+                            onSubmitShortcut={() => void handleAddItem()}
+                            ariaLabel="新清单条目备注"
+                          />
+                        </div>
+                      </div>
                     )}
                   </form>
                 </div>

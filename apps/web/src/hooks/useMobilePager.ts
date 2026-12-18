@@ -272,6 +272,7 @@ export function useMobilePager({
     return () => {
       cancelActiveDrag();
       motion.stop();
+      track.style.removeProperty('transform');
       motionRef.current = null;
       viewport.removeEventListener('touchstart', onTouchStart);
       viewport.removeEventListener('touchmove', onTouchMove);

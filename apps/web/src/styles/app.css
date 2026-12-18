@@ -872,24 +872,29 @@ textarea::placeholder {
   }
 }
 
-@keyframes view-enter {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 3px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
 .view-stage {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
-  animation: view-enter 160ms var(--ease-feedback);
+  overflow: clip;
+}
+
+.desktop-pages {
+  flex: 1;
+  position: relative;
+  min-height: 0;
+}
+
+.desktop-page {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.desktop-page[inert] {
+  visibility: hidden;
 }
 
 @keyframes skeleton-pulse {
@@ -1168,6 +1173,7 @@ textarea::placeholder {
 }
 
 .checklist-summary-list {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1212,9 +1218,10 @@ textarea::placeholder {
   background: var(--bg-elevated);
 }
 
-.checklist-summary-item.active::before {
-  content: '';
+.checklist-marker {
+  pointer-events: none;
   position: absolute;
+  z-index: 1;
   left: 0;
   top: 10px;
   bottom: 10px;
@@ -1593,7 +1600,26 @@ textarea::placeholder {
 .add-item-form {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+}
+
+.add-note-slot {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+
+.add-note-slot[inert] {
+  grid-template-rows: 0fr;
+  visibility: hidden;
+}
+
+.add-note-slot > div {
+  min-height: 0;
+  overflow: clip;
+  overflow-clip-margin: 4px;
+}
+
+.add-note-slot .rich-input-wrap {
+  margin-top: 8px;
 }
 
 .add-item-row {
@@ -1969,10 +1995,6 @@ textarea::placeholder {
 
   .checklist-summary-item {
     padding: 14px 16px;
-  }
-
-  .checklist-summary-item.active::before {
-    display: none;
   }
 
   .check-item-actions .icon-btn {
@@ -2456,7 +2478,6 @@ body.is-sorting-drag {
 /* Recipe #5: True prefers-reduced-motion — strip movement/scale/loops, keep gentle opacity fade */
 @media (prefers-reduced-motion: reduce) {
   .memo-row.is-entering,
-  .view-stage,
   .check-box.checked.just-toggled,
   .completion-badge.just-completed,
   .skeleton-block,
