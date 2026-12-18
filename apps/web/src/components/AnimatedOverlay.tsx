@@ -1,10 +1,10 @@
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
-  useLayoutEffect,
 } from 'react';
 import { createPortal } from 'react-dom';
 import { usePresence } from '../hooks/usePresence';
@@ -73,6 +73,7 @@ export function AnimatedOverlay({
   useLayoutEffect(() => {
     if (open) {
       const active = document.activeElement;
+      if (backdropRef.current?.contains(active)) return;
       if (active instanceof HTMLElement && active !== document.body) {
         const insideExistingDialog = Boolean(active.closest('[role="dialog"]'));
         lastTriggerRef.current = active;
@@ -85,7 +86,7 @@ export function AnimatedOverlay({
         }
       }
     }
-  }, [open]);
+  }, [open, backdropRef]);
 
   // Register in global overlayStack while rendered
   useEffect(() => {
@@ -150,7 +151,7 @@ export function AnimatedOverlay({
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (getTopOpenOverlayId() !== overlayId) return;
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !e.isComposing) {
         e.stopPropagation();
         onClose();
         return;
@@ -230,7 +231,7 @@ export function AnimatedOverlay({
       lastTriggerRef.current = null;
       fallbackTriggerRef.current = null;
 
-      if (overlayStack.length > 0) return;
+      if (overlayStack.length > 0 || document.activeElement !== document.body) return;
 
       if (target && target.isConnected) {
         target.focus({ preventScroll: true });
@@ -251,6 +252,7 @@ export function AnimatedOverlay({
       className={fabSheet ? `${backdropClass} fab-sheet` : backdropClass}
       data-state={state}
       data-superseded={superseded ? 'true' : undefined}
+      inert={state === 'closing'}
       role="dialog"
       aria-modal="true"
       aria-label={ariaLabel}

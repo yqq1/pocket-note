@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useMemo, useRef, type CSSProperties } from 'react';
 import { X } from 'lucide-react';
 import { UNDO_TOAST_MS } from '@pocket-note/shared';
+import { usePresence } from '../hooks/usePresence';
 
 interface UndoToastProps {
   toastKey: string | null;
@@ -17,72 +18,24 @@ export function UndoToast({
   onUndo,
   onDismiss,
 }: UndoToastProps) {
-  const [rendered, setRendered] = useState(Boolean(toastKey));
-  const [closing, setClosing] = useState(false);
-  const lastKeyRef = useRef<string | null>(toastKey);
-  const lastMessageRef = useRef(message);
-  const lastDurationRef = useRef(UNDO_TOAST_MS);
-  const exitTimerRef = useRef<number | null>(null);
-
-  if (toastKey) {
-    lastKeyRef.current = toastKey;
-    lastMessageRef.current = message;
-  }
-
-  useEffect(() => {
-    if (toastKey) {
-      if (exitTimerRef.current !== null) {
-        window.clearTimeout(exitTimerRef.current);
-        exitTimerRef.current = null;
-      }
-      lastDurationRef.current = expiresAt
-        ? Math.max(200, expiresAt - Date.now())
-        : UNDO_TOAST_MS;
-      setRendered(true);
-      setClosing(false);
-    } else if (rendered) {
-      setClosing(true);
-      exitTimerRef.current = window.setTimeout(() => {
-        exitTimerRef.current = null;
-        setRendered(false);
-        setClosing(false);
-      }, 150);
-    }
-  }, [toastKey, expiresAt, rendered]);
-
-  useEffect(() => {
-    return () => {
-      if (exitTimerRef.current !== null) {
-        window.clearTimeout(exitTimerRef.current);
-      }
-    };
-  }, []);
-
-  if (!rendered) return null;
-
-  const activeKey = toastKey ?? lastKeyRef.current ?? 'undo';
-  const durationMs = expiresAt && toastKey
-    ? Math.max(200, expiresAt - Date.now())
-    : lastDurationRef.current;
+  const { rootRef, phase } = usePresence(Boolean(toastKey));
+  const duration = useMemo(() => expiresAt
+    ? Math.max(0, expiresAt - Date.now())
+    : UNDO_TOAST_MS, [toastKey, expiresAt]);
+  const last = useRef({ toastKey, message, duration });
+  if (toastKey) last.current = { toastKey, message, duration };
+  if (!phase) return null;
 
   return (
     <div
+      ref={rootRef}
       className="undo-toast"
-      data-state={closing ? 'closing' : 'open'}
+      data-state={phase}
+      inert={!toastKey}
       role="status"
       aria-live="polite"
-      onTransitionEnd={(e) => {
-        if (closing && e.target === e.currentTarget && e.propertyName === 'opacity') {
-          if (exitTimerRef.current !== null) {
-            window.clearTimeout(exitTimerRef.current);
-            exitTimerRef.current = null;
-          }
-          setRendered(false);
-          setClosing(false);
-        }
-      }}
     >
-      <span className="undo-toast-msg">{lastMessageRef.current}</span>
+      <span className="undo-toast-msg">{last.current.message}</span>
       <button type="button" className="undo-toast-btn" onClick={onUndo}>
         撤销
       </button>
@@ -100,9 +53,9 @@ export function UndoToast({
         <X size={15} />
       </button>
       <span
-        key={activeKey}
+        key={last.current.toastKey}
         className="undo-toast-bar"
-        style={{ '--toast-duration': `${durationMs}ms` } as CSSProperties}
+        style={{ '--toast-duration': `${last.current.duration}ms` } as CSSProperties}
         aria-hidden="true"
       />
     </div>
