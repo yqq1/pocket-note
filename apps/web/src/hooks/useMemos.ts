@@ -70,7 +70,7 @@ export function useMemos({
   // Keep a stable React/FLIP key when an optimistic tempId is replaced by the server UUID
   const stableKeyMapRef = useRef<Map<string, string>>(new Map());
   // Track only locally created/restored keys that should play enter micro-animation
-  const enteringKeysRef = useRef<Set<string>>(new Set());
+  const enteringKeysRef = useRef(new Map<string, 'create' | 'restore'>());
   // Coordinate delete vs rapid undo on the server
   const inFlightDeletesRef = useRef<Map<string, Promise<void>>>(new Map());
   const cancelledDeleteIdsRef = useRef<Set<string>>(new Set());
@@ -79,8 +79,8 @@ export function useMemos({
     return stableKeyMapRef.current.get(id) ?? id;
   }, []);
 
-  const isEnteringKey = useCallback((stableKey: string) => {
-    return enteringKeysRef.current.has(stableKey);
+  const getEntryMotion = useCallback((stableKey: string) => {
+    return enteringKeysRef.current.get(stableKey);
   }, []);
 
   const clearEnteringKey = useCallback((stableKey: string) => {
@@ -170,7 +170,7 @@ export function useMemos({
         })),
       };
 
-      enteringKeysRef.current.add(tempId);
+      enteringKeysRef.current.set(tempId, 'create');
       setMemos((prev) => sortMemos([optimistic, ...prev]));
       setError(null);
 
@@ -307,7 +307,7 @@ export function useMemos({
         await pendingDelete;
       }
       const restored = await api.restoreMemo(target.id);
-      enteringKeysRef.current.add(getStableKey(restored.id));
+      enteringKeysRef.current.set(getStableKey(restored.id), 'restore');
       setMemos((prev) => {
         const without = prev.filter((m) => m.id !== restored.id);
         const next = sortMemos([restored, ...without]);
@@ -398,7 +398,7 @@ export function useMemos({
     setSearchQuery,
     pendingUndo,
     getStableKey,
-    isEnteringKey,
+    getEntryMotion,
     clearEnteringKey,
     refresh: fetchMemos,
     uploadImage,

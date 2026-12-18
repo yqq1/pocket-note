@@ -20,7 +20,7 @@ interface MemoCardProps {
   memo: Memo;
   flipId: string;
   sortId?: string;
-  animateEnter?: boolean;
+  entryMotion?: 'create' | 'restore';
   onEnterDone?: () => void;
   canDrag?: boolean;
   dragTouchProps?: HTMLAttributes<HTMLElement>;
@@ -38,7 +38,7 @@ export function MemoCard({
   memo,
   flipId,
   sortId,
-  animateEnter = false,
+  entryMotion,
   onEnterDone,
   canDrag = false,
   dragTouchProps,
@@ -59,15 +59,17 @@ export function MemoCard({
   const isPinned = memo.status === 'pinned';
   const isAbandoned = memo.status === 'abandoned';
 
+  const commitDelete = () => {
+    if (deleteCommitRef.current) return;
+    deleteCommitRef.current = true;
+    void onDelete(memo);
+  };
+
   const triggerSoftDelete = () => {
     if (disabled || exiting || deleteCommitRef.current) return;
     setExiting(true);
-    window.setTimeout(() => {
-      if (!deleteCommitRef.current) {
-        deleteCommitRef.current = true;
-        void onDelete(memo);
-      }
-    }, 130);
+    // Still commit if navigation or filtering unmounts the card mid-fold.
+    window.setTimeout(commitDelete, 320);
   };
 
   const handleSaveEdit = async () => {
@@ -85,24 +87,16 @@ export function MemoCard({
   return (
     <article
       data-flip-id={flipId}
+      data-status={memo.status}
+      data-entry={exiting ? undefined : entryMotion}
+      inert={exiting}
       data-sort-id={sortId}
-      className={`memo-row ${isPinned ? 'pinned' : ''} ${isAbandoned ? 'abandoned' : ''} ${animateEnter ? 'is-entering' : ''} ${exiting ? 'exiting' : ''} ${canDrag && !editing ? 'sortable-card' : ''}`}
+      className={`memo-row ${isPinned ? 'pinned' : ''} ${isAbandoned ? 'abandoned' : ''} ${exiting ? 'exiting' : ''} ${canDrag && !editing ? 'sortable-card' : ''}`}
       {...(!editing && canDrag ? dragTouchProps : undefined)}
       onAnimationEnd={(e) => {
-        if (animateEnter && e.target === e.currentTarget && e.animationName === 'memo-enter') {
-          onEnterDone?.();
-        }
-      }}
-      onTransitionEnd={(e) => {
-        if (
-          exiting &&
-          e.target === e.currentTarget &&
-          e.propertyName === 'opacity' &&
-          !deleteCommitRef.current
-        ) {
-          deleteCommitRef.current = true;
-          void onDelete(memo);
-        }
+        if (e.target !== e.currentTarget || e.nativeEvent.pseudoElement) return;
+        if (exiting) commitDelete();
+        else if (entryMotion) onEnterDone?.();
       }}
     >
       {canDrag && !editing && (

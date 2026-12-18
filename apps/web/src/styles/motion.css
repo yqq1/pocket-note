@@ -1,3 +1,95 @@
+.memos-container {
+  position: relative;
+}
+
+.memo-flight {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.memo-row.is-migrating {
+  z-index: 2;
+  box-shadow: var(--shadow-float);
+}
+
+.abandoned-collapse.expanded .abandoned-collapse-inner:has(.is-migrating) {
+  overflow: visible;
+}
+
+/* The same diagonal fold runs backwards on undo. FLIP owns transform. */
+@keyframes paper-fold {
+  0% {
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 100% 100%, 0 100%);
+    opacity: 1;
+    scale: 1;
+  }
+  58% {
+    clip-path: polygon(0 0, 100% 0, 100% 18%, 56% 100%, 0 100%);
+    opacity: 1;
+    scale: .97;
+  }
+  100% {
+    clip-path: polygon(0 0, 100% 0, 100% 0, 0 100%, 0 100%);
+    opacity: 0;
+    scale: .76 .32;
+  }
+}
+
+@keyframes paper-corner {
+  from { clip-path: polygon(100% 100%, 100% 100%, 100% 100%); }
+  58% { clip-path: polygon(100% 18%, 56% 100%, 56% 18%); }
+  to { clip-path: polygon(100% 0, 0 100%, 0 0); }
+}
+
+@keyframes paper-open {
+  from { clip-path: inset(0 4% 88% round 12px); opacity: .25; }
+  to { clip-path: inset(0 round 12px); opacity: 1; }
+}
+
+@keyframes paper-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.memo-row.exiting {
+  animation: paper-fade 100ms ease reverse both;
+}
+
+.memo-row[data-entry] {
+  animation: paper-fade 100ms ease backwards;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .memo-row[data-entry='create'] {
+    animation: paper-open 310ms cubic-bezier(.22,.74,.24,1) backwards;
+  }
+
+  .memo-row.exiting {
+    --fold-motion: 230ms cubic-bezier(.48,.05,.72,.5) normal both;
+  }
+
+  .memo-row[data-entry='restore'] {
+    --fold-motion: 320ms cubic-bezier(.48,.05,.72,.5) reverse backwards;
+  }
+
+  .memo-row:is(.exiting, [data-entry='restore']) {
+    animation: paper-fold var(--fold-motion);
+  }
+
+  .memo-row:is(.exiting, [data-entry='restore'])::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(145deg, var(--bg-elevated), var(--bg-surface) 68%, var(--border-strong));
+    animation: paper-corner var(--fold-motion);
+    clip-path: polygon(100% 100%, 100% 100%, 100% 100%);
+  }
+}
+
 .check-box::before {
   content: '';
   position: absolute;

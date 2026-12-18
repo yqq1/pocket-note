@@ -27,7 +27,7 @@ interface MemosPageProps {
   loading: boolean;
   isOffline: boolean;
   getStableKey: (id: string) => string;
-  isEnteringKey: (stableKey: string) => boolean;
+  getEntryMotion: (stableKey: string) => 'create' | 'restore' | undefined;
   onEnterDone: (stableKey: string) => void;
   searchQuery: string;
   onSearchChange: (q: string) => void;
@@ -56,7 +56,7 @@ export function MemosPage({
   loading,
   isOffline,
   getStableKey,
-  isEnteringKey,
+  getEntryMotion,
   onEnterDone,
   searchQuery,
   onSearchChange,
@@ -355,7 +355,7 @@ export function MemosPage({
                         key={skey}
                         flipId={skey}
                         sortId={memo.id}
-                        animateEnter={isEnteringKey(skey)}
+                        entryMotion={getEntryMotion(skey)}
                         onEnterDone={() => onEnterDone(skey)}
                         canDrag={canDrag}
                         dragTouchProps={pinnedSort.getCardTouchProps(memo.id)}
@@ -386,7 +386,7 @@ export function MemosPage({
                         key={skey}
                         flipId={skey}
                         sortId={memo.id}
-                        animateEnter={isEnteringKey(skey)}
+                        entryMotion={getEntryMotion(skey)}
                         onEnterDone={() => onEnterDone(skey)}
                         canDrag={canDrag}
                         dragTouchProps={normalSort.getCardTouchProps(memo.id)}
@@ -423,6 +423,7 @@ export function MemosPage({
                 <div
                   className={`abandoned-collapse ${showAbandonedList ? 'expanded' : ''}`}
                   aria-hidden={!showAbandonedList}
+                  inert={!showAbandonedList}
                 >
                   <div className="abandoned-collapse-inner">
                     <div className="memo-list" ref={abandonedSort.containerRef}>
@@ -435,7 +436,7 @@ export function MemosPage({
                             key={skey}
                             flipId={skey}
                             sortId={memo.id}
-                            animateEnter={isEnteringKey(skey)}
+                            entryMotion={getEntryMotion(skey)}
                             onEnterDone={() => onEnterDone(skey)}
                             canDrag={canDrag}
                             dragTouchProps={abandonedSort.getCardTouchProps(

@@ -829,17 +829,6 @@ textarea::placeholder {
   overflow: hidden;
 }
 
-@keyframes memo-enter {
-  from {
-    opacity: 0;
-    transform: translate3d(0, -4px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
 .memo-row {
   padding: 14px 16px;
   margin: 0;
@@ -852,10 +841,6 @@ textarea::placeholder {
     border-color var(--duration-fast) var(--ease-feedback),
     box-shadow var(--duration-fast) var(--ease-feedback),
     opacity var(--duration-fast) var(--ease-feedback);
-}
-
-.memo-row.is-entering {
-  animation: memo-enter var(--duration-fast) var(--ease-feedback);
 }
 
 [data-theme='dark'] .memo-row {
@@ -919,14 +904,6 @@ textarea::placeholder {
   border-radius: var(--radius-md);
   background: var(--bg-surface);
   animation: skeleton-pulse 1.5s ease-in-out infinite;
-}
-
-.memo-row.exiting {
-  opacity: 0 !important;
-  transform: translate3d(0, -4px, 0);
-  pointer-events: none;
-  transition: opacity 120ms var(--ease-exit),
-    transform 120ms var(--ease-exit);
 }
 
 .memo-row.pinned {
@@ -2477,7 +2454,6 @@ body.is-sorting-drag {
 
 /* Recipe #5: True prefers-reduced-motion — strip movement/scale/loops, keep gentle opacity fade */
 @media (prefers-reduced-motion: reduce) {
-  .memo-row.is-entering,
   .check-box.checked.just-toggled,
   .completion-badge.just-completed,
   .skeleton-block,
@@ -2492,11 +2468,6 @@ body.is-sorting-drag {
 
   .undo-toast-bar {
     display: none;
-  }
-
-  .memo-row.exiting {
-    transform: none;
-    transition: opacity 120ms ease;
   }
 
   .modal-panel,

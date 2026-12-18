@@ -343,7 +343,7 @@ export function App() {
                 loading={memosState.loading}
                 isOffline={auth.isOffline}
                 getStableKey={memosState.getStableKey}
-                isEnteringKey={memosState.isEnteringKey}
+                getEntryMotion={memosState.getEntryMotion}
                 onEnterDone={memosState.clearEnteringKey}
                 searchQuery={memosState.searchQuery}
                 onSearchChange={memosState.setSearchQuery}
