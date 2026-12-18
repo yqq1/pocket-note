@@ -69,7 +69,7 @@ export function MemoCard({
     if (disabled || exiting || deleteCommitRef.current) return;
     setExiting(true);
     // Still commit if navigation or filtering unmounts the card mid-fold.
-    window.setTimeout(commitDelete, 320);
+    window.setTimeout(commitDelete, 500);
   };
 
   const handleSaveEdit = async () => {

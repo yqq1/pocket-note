@@ -22,7 +22,7 @@ interface Snapshot {
 }
 
 const DEFAULT_MOVE = { duration: 220, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' };
-const GROUP_MOVE = { duration: 320, easing: 'cubic-bezier(0.28, 0.55, 0.32, 1)' };
+const GROUP_MOVE = { duration: 440, easing: 'cubic-bezier(0.3, 0.38, 0.34, 1)' };
 
 export class FlipList extends Component<FlipListProps, unknown, Snapshot | null> {
   private container = createRef<HTMLDivElement>();
@@ -68,7 +68,7 @@ export class FlipList extends Component<FlipListProps, unknown, Snapshot | null>
     const anim = copy.animate([
       { transform: 'none', opacity: 1 },
       { transform: `translateY(${dy}px) scale(${collapsed ? '.7,.18' : '.96'})`, opacity: 0 },
-    ], { duration: 240, easing: 'cubic-bezier(.32,.05,.5,1)' });
+    ], { duration: 340, easing: 'cubic-bezier(.32,.12,.48,1)' });
     anim.onfinish = anim.oncancel = () => {
       layer.remove();
       if (this.animations.get(prev.el.dataset.flipId!) === anim) {

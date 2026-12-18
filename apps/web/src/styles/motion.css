@@ -64,15 +64,15 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .memo-row[data-entry='create'] {
-    animation: paper-open 310ms cubic-bezier(.22,.74,.24,1) backwards;
+    animation: paper-open 460ms cubic-bezier(.3,.38,.32,1) backwards;
   }
 
   .memo-row.exiting {
-    --fold-motion: 230ms cubic-bezier(.48,.05,.72,.5) normal both;
+    --fold-motion: 380ms cubic-bezier(.32,.32,.65,.84) normal both;
   }
 
   .memo-row[data-entry='restore'] {
-    --fold-motion: 320ms cubic-bezier(.48,.05,.72,.5) reverse backwards;
+    --fold-motion: 480ms cubic-bezier(.32,.32,.65,.84) reverse backwards;
   }
 
   .memo-row:is(.exiting, [data-entry='restore']) {
