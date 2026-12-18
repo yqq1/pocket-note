@@ -16,6 +16,7 @@ import { MemoCard } from '../components/MemoCard';
 import { MemoComposer, type ComposerDraftState } from '../components/MemoComposer';
 import { FlipList } from '../components/FlipList';
 import { useSortableList } from '../hooks/useSortableList';
+import type { ImagePreview } from '../components/ImageLightbox';
 
 interface MemosPageProps {
   grouped: {
@@ -45,7 +46,7 @@ interface MemosPageProps {
   onDeleteMemo: (memo: Memo) => Promise<void>;
   onReorderMemos: (status: MemoStatus, ids: string[]) => Promise<void>;
   onDragStateChange?: (dragging: boolean) => void;
-  onPreviewImage: (url: string) => void;
+  onPreviewImage: (preview: ImagePreview) => void;
   hasAppUpdate?: boolean;
   onOpenSettings: () => void;
 }

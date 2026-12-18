@@ -12,7 +12,7 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
-import { ImageLightbox } from './components/ImageLightbox';
+import { ImageLightbox, type ImagePreview } from './components/ImageLightbox';
 import { ServerSetupModal } from './components/ServerSetupModal';
 import { SettingsModal } from './components/SettingsModal';
 import { UndoToast } from './components/UndoToast';
@@ -44,7 +44,7 @@ export function App() {
   const [mobileComposerOpen, setMobileComposerOpen] = useState(false);
   const [mobileCreateListOpen, setMobileCreateListOpen] = useState(false);
   const [mobileAddItemOpen, setMobileAddItemOpen] = useState(false);
-  const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
+  const [previewImage, setPreviewImage] = useState<ImagePreview | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [serverModalOpen, setServerModalOpen] = useState(false);
   const [sseConnected, setSseConnected] = useState(false);
@@ -61,7 +61,7 @@ export function App() {
     mobileAddItemOpen ||
     settingsOpen ||
     serverModalOpen ||
-    Boolean(previewImageUrl);
+    Boolean(previewImage);
 
   const pager = useMobilePager({
     enabled: isReady && isMobile,
@@ -150,8 +150,8 @@ export function App() {
     let handle: { remove: () => Promise<void> } | null = null;
 
     void CapApp.addListener('backButton', () => {
-      if (previewImageUrl) {
-        setPreviewImageUrl(null);
+      if (previewImage) {
+        setPreviewImage(null);
       } else if (serverModalOpen) {
         setServerModalOpen(false);
       } else if (settingsOpen) {
@@ -177,7 +177,7 @@ export function App() {
       void handle?.remove();
     };
   }, [
-    previewImageUrl,
+    previewImage,
     serverModalOpen,
     settingsOpen,
     mobileComposerOpen,
@@ -355,7 +355,7 @@ export function App() {
                 onDeleteMemo={memosState.deleteMemo}
                 onReorderMemos={memosState.reorderMemos}
                 onDragStateChange={setIsDraggingSort}
-                onPreviewImage={setPreviewImageUrl}
+                onPreviewImage={setPreviewImage}
                 hasAppUpdate={appUpdate.hasUpdate}
                 onOpenSettings={() => setSettingsOpen(true)}
               />
@@ -496,8 +496,8 @@ export function App() {
       />
 
       <ImageLightbox
-        url={previewImageUrl}
-        onClose={() => setPreviewImageUrl(null)}
+        preview={previewImage}
+        onClose={() => setPreviewImage(null)}
       />
 
       <UndoToast

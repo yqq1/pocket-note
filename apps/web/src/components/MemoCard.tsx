@@ -15,6 +15,7 @@ import { formatRelativeTime } from '../lib/format';
 import { RichText } from './RichText';
 import { RichLinkInput, type RichLinkInputHandle } from './RichLinkInput';
 import { ExpandableText } from './ExpandableText';
+import type { ImagePreview } from './ImageLightbox';
 
 interface MemoCardProps {
   memo: Memo;
@@ -31,7 +32,7 @@ interface MemoCardProps {
     patch: { content?: string; status?: MemoStatus },
   ) => Promise<void>;
   onDelete: (memo: Memo) => Promise<void>;
-  onPreviewImage: (url: string) => void;
+  onPreviewImage: (preview: ImagePreview) => void;
 }
 
 export function MemoCard({
@@ -176,7 +177,7 @@ export function MemoCard({
                   key={img.id}
                   type="button"
                   className="memo-img-btn"
-                  onClick={() => onPreviewImage(img.url)}
+                  onClick={(e) => onPreviewImage({ url: img.url, source: e.currentTarget })}
                   aria-label="放大查看图片"
                 >
                   <img src={img.url} alt="随手记附图" loading="lazy" />

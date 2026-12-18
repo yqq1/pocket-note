@@ -4,9 +4,10 @@ import {
   useRef,
   useState,
   type ReactNode,
-  type TransitionEvent,
+  useLayoutEffect,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { usePresence } from '../hooks/usePresence';
 
 interface AnimatedOverlayProps {
   open: boolean;
@@ -53,12 +54,6 @@ function hasOtherOpenModal(selfId: string): boolean {
 const FOCUSABLE_SELECTOR =
   'input:not([disabled]):not([type="hidden"]), textarea:not([disabled]), select:not([disabled]), button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
 
-/**
- * Interruptible modal/sheet/lightbox overlay with stack-aware focus & backdrop lifecycle:
- * - Coordinated overlayStack prevents body.overlay-open flicker, backdrop double-dimming, and focus theft across chained modals.
- * - First-frame close detects no running opacity transition via getAnimations() and unmounts immediately without waiting 2500ms.
- * - Traps Tab focus in top-most open dialog and restores trigger (or parent trigger) focus only when stack empties.
- */
 export function AnimatedOverlay({
   open,
   onClose,
@@ -69,29 +64,14 @@ export function AnimatedOverlay({
   children,
 }: AnimatedOverlayProps) {
   const overlayId = useId();
-  const [rendered, setRendered] = useState(open);
-  const [state, setState] = useState<'entering' | 'open' | 'closing'>(
-    open ? 'open' : 'closing',
-  );
+  const { rootRef: backdropRef, phase: state } = usePresence(open);
+  const rendered = state !== null;
   const [superseded, setSuperseded] = useState(false);
-
-  const backdropRef = useRef<HTMLDivElement>(null);
   const lastTriggerRef = useRef<HTMLElement | null>(null);
   const fallbackTriggerRef = useRef<HTMLElement | null>(null);
-  const fallbackTimerRef = useRef<number | null>(null);
-  const stateRef = useRef(state);
-  stateRef.current = state;
 
-  const clearFallback = () => {
-    if (fallbackTimerRef.current !== null) {
-      window.clearTimeout(fallbackTimerRef.current);
-      fallbackTimerRef.current = null;
-    }
-  };
-
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (open) {
-      clearFallback();
       const active = document.activeElement;
       if (active instanceof HTMLElement && active !== document.body) {
         const insideExistingDialog = Boolean(active.closest('[role="dialog"]'));
@@ -104,42 +84,8 @@ export function AnimatedOverlay({
           fallbackTriggerRef.current = active;
         }
       }
-      setRendered(true);
-      setState('entering');
-      let raf2 = 0;
-      const raf1 = window.requestAnimationFrame(() => {
-        raf2 = window.requestAnimationFrame(() => {
-          setState('open');
-        });
-      });
-      return () => {
-        window.cancelAnimationFrame(raf1);
-        window.cancelAnimationFrame(raf2);
-      };
-    } else if (rendered) {
-      setState('closing');
-      clearFallback();
-
-      const checkRaf = window.requestAnimationFrame(() => {
-        const anims = backdropRef.current?.getAnimations({ subtree: false });
-        if (!anims || anims.length === 0) {
-          clearFallback();
-          setRendered(false);
-        }
-      });
-
-      // Generous fallback so 10x slow-motion CDP audits still finish cleanly via transitionend
-      fallbackTimerRef.current = window.setTimeout(() => {
-        fallbackTimerRef.current = null;
-        setRendered(false);
-      }, 2500);
-
-      return () => {
-        window.cancelAnimationFrame(checkRaf);
-      };
     }
-    return undefined;
-  }, [open, rendered]);
+  }, [open]);
 
   // Register in global overlayStack while rendered
   useEffect(() => {
@@ -294,22 +240,7 @@ export function AnimatedOverlay({
     }
   }, [rendered, open]);
 
-  useEffect(() => clearFallback, []);
-
   if (!rendered) return null;
-
-  const handleTransitionEnd = (e: TransitionEvent<HTMLDivElement>) => {
-    if (
-      state === 'closing' &&
-      e.target === backdropRef.current &&
-      e.propertyName === 'opacity'
-    ) {
-      // Reversing an entrance cancels its transition while the exit is running.
-      if (e.type === 'transitioncancel' && e.currentTarget.getAnimations().length) return;
-      clearFallback();
-      setRendered(false);
-    }
-  };
 
   const backdropClass =
     variant === 'lightbox' ? 'lightbox-backdrop' : 'modal-backdrop';
@@ -325,8 +256,6 @@ export function AnimatedOverlay({
       aria-label={ariaLabel}
       aria-labelledby={ariaLabelledBy}
       tabIndex={-1}
-      onTransitionEnd={handleTransitionEnd}
-      onTransitionCancel={handleTransitionEnd}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
