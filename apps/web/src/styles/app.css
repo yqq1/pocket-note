@@ -1960,13 +1960,13 @@ textarea::placeholder {
 
   .mobile-pager-track {
     display: flex;
-    width: 200%;
+    width: 100%;
     height: 100%;
     will-change: transform;
   }
 
   .mobile-pager-page {
-    width: 50%;
+    width: 100%;
     height: 100%;
     flex-shrink: 0;
     min-width: 0;
@@ -2054,10 +2054,9 @@ textarea::placeholder {
   }
 
   .mobile-pager-dots {
-    --pager-progress: 0;
-    --hit: 42px;
-    --tail: max(0, 1.45 * var(--pager-progress) - .45);
-    --head: min(1, 1.45 * var(--pager-progress));
+    --hit: 44px;
+    --tail: 0;
+    --head: 0;
     position: relative;
     display: inline-flex;
     align-items: center;
@@ -2100,7 +2099,7 @@ textarea::placeholder {
     opacity: .36;
   }
 
-  /* Two round caps and a stretchable bridge keep the hit targets stationary. */
+  /* Round caps and a stretchable bridge keep the three hit targets stationary. */
   .mobile-pager-dots::before,
   .mobile-pager-dots::after,
   .pager-ink {

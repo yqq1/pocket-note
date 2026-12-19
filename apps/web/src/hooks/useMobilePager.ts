@@ -31,15 +31,16 @@ export function useIsMobile(): boolean {
 
 interface UseMobilePagerOptions {
   enabled: boolean;
-  activeIndex: 0 | 1;
+  activeIndex: number;
+  pageCount: number;
   disabled: boolean;
-  onChangeIndex: (next: 0 | 1) => void;
+  onChangeIndex: (next: number) => void;
 }
 
 function isInteractiveInput(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;
   return Boolean(
-    target.closest('input, textarea, select, [contenteditable="true"]'),
+    target.closest('input, textarea, select, [contenteditable="true"], [data-pager-ignore]'),
   );
 }
 
@@ -51,12 +52,13 @@ function isInteractiveInput(target: EventTarget | null): boolean {
 export function useMobilePager({
   enabled,
   activeIndex,
+  pageCount,
   disabled,
   onChangeIndex,
 }: UseMobilePagerOptions) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
-  const dotsRef = useRef<HTMLDivElement>(null);
+  const dotsRef = useRef<HTMLElement>(null);
 
   const activeIndexRef = useRef(activeIndex);
   activeIndexRef.current = activeIndex;
@@ -74,7 +76,7 @@ export function useMobilePager({
     const track = trackRef.current;
     const dots = dotsRef.current;
     if (!viewport || !track || !dots) return;
-    const motion = createPagerMotion(track, dots, activeIndexRef.current);
+    const motion = createPagerMotion(track, dots, activeIndexRef.current, pageCount);
     motionRef.current = motion;
 
     let tracking = false;
@@ -113,7 +115,7 @@ export function useMobilePager({
     const applyDragFrame = (dx: number) => {
       if (reduced) return;
       const next = origin - dx / width;
-      const edge = Math.max(0, Math.min(1, next));
+      const edge = Math.max(0, Math.min(pageCount - 1, next));
       const excess = (next - edge) * width;
       // Progressively resist either edge without a hard stop.
       const pull = excess * RUBBER_BAND_FACTOR;
@@ -241,19 +243,21 @@ export function useMobilePager({
         findTouchById(e.changedTouches, touchId) ?? e.changedTouches[0];
       const dx = end ? end.clientX - startX : pendingDx;
       const dy = end ? end.clientY - startY : 0;
-      const distance = baseIndex === 0 ? -dx : dx;
+      const candidate = baseIndex + Math.sign(-dx);
+      const distance = Math.abs(dx);
       const elapsed = Math.max(1, e.timeStamp - startTime);
       const threshold = Math.min(MAX_SNAP_DISTANCE_PX, width * SNAP_DISTANCE_RATIO);
       const flick = distance >= MIN_FLICK_PX && distance / elapsed >= SNAP_VELOCITY_PX_PER_MS;
       const released = e.type === 'touchend' && !disabledRef.current;
       const shouldSwitch =
         released &&
+        candidate >= 0 && candidate < pageCount &&
         !gestureCoordinator.isOwnedByOther('pager') &&
         distance > Math.abs(dy) * 1.25 &&
         (distance >= threshold || flick);
       // A quick flick can end before the first touchmove. A tap must not stop a settle.
       if (direction !== 'horizontal' && !shouldSwitch) return;
-      const targetIndex = shouldSwitch ? (baseIndex === 0 ? 1 : 0) : baseIndex;
+      const targetIndex = shouldSwitch ? candidate : baseIndex;
       if (released && direction === 'horizontal') applyDragFrame(dx);
       direction = 'none';
 
@@ -279,7 +283,7 @@ export function useMobilePager({
       viewport.removeEventListener('touchend', finishDrag);
       viewport.removeEventListener('touchcancel', finishDrag);
     };
-  }, [enabled]);
+  }, [enabled, pageCount]);
 
   useLayoutEffect(() => {
     motionRef.current?.settle(activeIndex);

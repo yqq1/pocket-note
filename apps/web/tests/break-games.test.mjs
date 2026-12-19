@@ -1,0 +1,88 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  OPERATORS, combine, nearbyMines, newMineGame, newSudoku, newTwentyFour,
+  playMine, playSudoku, playTwentyFour, sudokuSolutionCount, sudokuWon, twentyFourWon,
+} from '../src/lib/break-games.ts';
+
+test('mines: every possible first tap and its neighbors are safe', () => {
+  for (let level = 1; level <= 7; level++) {
+    const game = newMineGame(level);
+    for (let i = 0; i < game.size ** 2; i++) {
+      const next = playMine(game, i);
+      assert.equal(next.mines.length, game.total);
+      assert(next.open.includes(i));
+      assert.equal(nearbyMines(next, i), 0);
+    }
+  }
+});
+
+test('mines: flags, loss, win, and terminal actions', () => {
+  const start = newMineGame();
+  const flagged = playMine(start, 1, true);
+  assert.deepEqual(flagged.flags, [1]);
+  assert.equal(playMine(flagged, 1), flagged);
+  let next = playMine(playMine(flagged, 1, true), 0);
+  const lost = playMine(next, next.mines[0]);
+  assert.equal(lost.status, 'lost');
+  assert.equal(playMine(lost, 2), lost);
+  for (let i = 0; i < next.size ** 2; i++) {
+    if (!next.mines.includes(i)) next = playMine(next, i);
+  }
+  assert.equal(next.status, 'won');
+});
+
+function hasSolution(tiles) {
+  if (tiles.length === 1) return tiles[0].n === 24 * tiles[0].d;
+  for (const a of tiles) for (const b of tiles) {
+    if (a === b) continue;
+    for (const op of OPERATORS) {
+      const c = combine(a, b, op, 0);
+      if (c && hasSolution([...tiles.filter((x) => x !== a && x !== b), c])) return true;
+    }
+  }
+  return false;
+}
+
+test('24: all curated puzzles have an exact solution', () => {
+  for (let level = 1; level <= 8; level++) {
+    const { tiles } = newTwentyFour(level);
+    assert(hasSolution(tiles), 'No solution for level ' + level);
+  }
+});
+
+test('24: cannot reuse a tile, division by zero is rejected, all four tiles are consumed', () => {
+  let s = newTwentyFour();
+  const id = (n) => s.tiles.find((x) => x.n === n).id;
+  assert.equal(playTwentyFour(s, id(1), id(1), '×'), null);
+  assert.equal(combine({ n: 1, d: 1 }, { n: 0, d: 1 }, '÷', 4), null);
+  s = playTwentyFour(s, id(1), id(2), '×');
+  s = playTwentyFour(s, 4, id(3), '×');
+  s = playTwentyFour(s, 5, id(4), '×');
+  assert.equal(s.history.length, 3);
+  assert(twentyFourWon(s));
+});
+
+test('sudoku: predictable size progression and exactly one solution', () => {
+  for (let level = 1; level <= 15; level++) {
+    const s = newSudoku(level);
+    assert.equal(s.size, level < 3 ? 4 : level < 7 ? 6 : 9);
+    assert(s.givens.some((n) => n === 0));
+    assert.equal(sudokuSolutionCount(s.givens, s.size, s.boxRows, s.boxCols), 1);
+    const given = s.givens.findIndex(Boolean);
+    assert.equal(playSudoku(s, given, 0), s);
+    const blank = s.givens.indexOf(0);
+    const changed = playSudoku(s, blank, 1);
+    assert.equal(changed.board[blank], 1);
+    assert.equal(s.board[blank], 0);
+    assert.equal(sudokuWon(s), false);
+  }
+});
+
+test('sudoku: illegal complete grid is not a win', () => {
+  const s = { ...newSudoku(), board: Array(16).fill(1) };
+  assert.equal(sudokuWon(s), false);
+  const complete = { ...s, board: [1,2,3,4, 3,4,1,2, 2,1,4,3, 4,3,2,1] };
+  assert.equal(sudokuWon(complete), true);
+  assert.equal(playSudoku(complete, 0, 0), complete);
+});

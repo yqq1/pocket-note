@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { App as CapApp } from '@capacitor/app';
 import {
+  Coffee,
   ListChecks,
   LogOut,
   Moon,
@@ -23,20 +24,25 @@ import { useChecklists } from './hooks/useChecklists';
 import { useMemos } from './hooks/useMemos';
 import { useIsMobile, useMobilePager } from './hooks/useMobilePager';
 import { useTheme } from './hooks/useTheme';
+import type { GameId } from './lib/break-games';
 import { isNativeApp } from './lib/platform';
 import { SseClient } from './lib/sse-client';
+import { BreakPage } from './pages/BreakPage';
 import { ChecklistsPage } from './pages/ChecklistsPage';
 import { LockScreenPage } from './pages/LockScreenPage';
 import { MemosPage } from './pages/MemosPage';
 import { ServerSetupPage } from './pages/ServerSetupPage';
 
-type ActiveTab = 'memos' | 'checklists';
+const TABS = ['memos', 'checklists', 'break'] as const;
+const TAB_LABELS = ['随手记', '清单', '歇一会'] as const;
+type ActiveTab = typeof TABS[number];
 
 export function App() {
   const { mode: theme, setTheme, cycleTheme } = useTheme();
   const auth = useAuthSession();
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('memos');
+  const [breakGame, setBreakGame] = useState<GameId | null>(null);
   const [selectedChecklistId, setSelectedChecklistId] = useState<string | null>(
     null,
   );
@@ -52,7 +58,8 @@ export function App() {
 
   const isReady = auth.stage === 'ready';
   const isMobile = useIsMobile();
-  const activePageIndex: 0 | 1 = activeTab === 'memos' ? 0 : 1;
+  const activePageIndex = TABS.indexOf(activeTab);
+  const inBreakGame = activeTab === 'break' && breakGame !== null;
   const inMobileChecklistDetail =
     activeTab === 'checklists' && mobileDetailOpen;
   const anyOverlayOpen =
@@ -66,9 +73,11 @@ export function App() {
   const pager = useMobilePager({
     enabled: isReady && isMobile,
     activeIndex: activePageIndex,
-    disabled: anyOverlayOpen || isDraggingSort,
+    disabled: anyOverlayOpen || isDraggingSort || inBreakGame,
+    pageCount: TABS.length,
     onChangeIndex: (next) => {
-      setActiveTab(next === 0 ? 'memos' : 'checklists');
+      const tab = TABS[next];
+      if (tab) setActiveTab(tab);
     },
   });
 
@@ -148,6 +157,7 @@ export function App() {
   useEffect(() => {
     if (!isNativeApp()) return;
     let handle: { remove: () => Promise<void> } | null = null;
+    let disposed = false;
 
     void CapApp.addListener('backButton', () => {
       if (previewImage) {
@@ -164,16 +174,22 @@ export function App() {
         setMobileCreateListOpen(false);
       } else if (activeTab === 'checklists' && mobileDetailOpen) {
         setMobileDetailOpen(false);
+      } else if (inBreakGame) {
+        setBreakGame(null);
+      } else if (activeTab === 'break') {
+        setActiveTab('checklists');
       } else if (activeTab === 'checklists') {
         setActiveTab('memos');
       } else {
         void CapApp.exitApp();
       }
     }).then((listener) => {
-      handle = listener;
+      if (disposed) void listener.remove();
+      else handle = listener;
     });
 
     return () => {
+      disposed = true;
       void handle?.remove();
     };
   }, [
@@ -185,6 +201,7 @@ export function App() {
     mobileCreateListOpen,
     activeTab,
     mobileDetailOpen,
+    inBreakGame,
   ]);
 
   if (auth.stage === 'booting') {
@@ -224,7 +241,7 @@ export function App() {
     theme === 'light' ? '浅色外观' : theme === 'dark' ? '深色外观' : '跟随系统';
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" data-break-game={inBreakGame || undefined}>
       {/* Desktop Sidebar */}
       <aside className="sidebar" aria-label="主导航">
         <div className="sidebar-brand">
@@ -255,6 +272,15 @@ export function App() {
             <span className="nav-count tabular">
               {checklistsState.checklists.length}
             </span>
+          </button>
+          <button
+            type="button"
+            className={`nav-item ${activeTab === 'break' ? 'active' : ''}`}
+            aria-current={activeTab === 'break' ? 'page' : undefined}
+            onClick={() => setActiveTab('break')}
+          >
+            <Coffee size={17} />
+            <span>歇一会</span>
           </button>
         </nav>
 
@@ -400,6 +426,19 @@ export function App() {
                 onOpenSettings={() => setSettingsOpen(true)}
               />
             </div>
+
+            <div
+              className={isMobile ? 'mobile-pager-page' : 'desktop-page'}
+              aria-hidden={activeTab !== 'break'}
+              inert={activeTab !== 'break'}
+            >
+              <BreakPage
+                active={activeTab === 'break'}
+                game={breakGame}
+                onGameChange={setBreakGame}
+                onSettings={() => setSettingsOpen(true)}
+              />
+            </div>
           </div>
         </div>
       </main>
@@ -409,65 +448,56 @@ export function App() {
         <div className="mobile-floating-bar">
           <nav
             ref={pager.dotsRef}
-            className={`mobile-pager-dots ${inMobileChecklistDetail ? 'hidden' : ''}`}
+            className={`mobile-pager-dots ${inMobileChecklistDetail || inBreakGame ? 'hidden' : ''}`}
             aria-label="页面切换"
-            aria-hidden={inMobileChecklistDetail}
+            aria-hidden={inMobileChecklistDetail || inBreakGame}
           >
-            <button
-              type="button"
-              className="pager-dot-hit"
-              aria-label="切换到随手记"
-              aria-current={activeTab === 'memos' ? 'page' : undefined}
-              tabIndex={inMobileChecklistDetail ? -1 : 0}
-              onClick={() => {
-                setActiveTab('memos');
-                setMobileDetailOpen(false);
-              }}
-            >
-              <span className="pager-dot" />
-            </button>
-
-            <button
-              type="button"
-              className="pager-dot-hit"
-              aria-label="切换到清单"
-              aria-current={activeTab === 'checklists' ? 'page' : undefined}
-              tabIndex={inMobileChecklistDetail ? -1 : 0}
-              onClick={() => {
-                setActiveTab('checklists');
-                setMobileDetailOpen(false);
-              }}
-            >
-              <span className="pager-dot" />
-            </button>
+            {TABS.map((tab, i) => (
+              <button
+                key={tab}
+                type="button"
+                className="pager-dot-hit"
+                aria-label={`切换到${TAB_LABELS[i]}`}
+                aria-current={activeTab === tab ? 'page' : undefined}
+                tabIndex={inMobileChecklistDetail || inBreakGame ? -1 : 0}
+                onClick={() => {
+                  setActiveTab(tab);
+                  setMobileDetailOpen(false);
+                }}
+              >
+                <span className="pager-dot" />
+              </button>
+            ))}
             <span className="pager-ink" aria-hidden="true" />
           </nav>
 
-          <button
-            type="button"
-            className="mobile-fab-btn"
-            aria-haspopup="dialog"
-            aria-expanded={mobileComposerOpen || mobileCreateListOpen || mobileAddItemOpen}
-            disabled={auth.isOffline}
-            aria-label={
-              activeTab === 'memos'
-                ? '写一条随手记'
-                : inMobileChecklistDetail
-                  ? '添加清单条目'
-                  : '新建清单'
-            }
-            onClick={() => {
-              if (activeTab === 'memos') {
-                setMobileComposerOpen(true);
-              } else if (inMobileChecklistDetail) {
-                setMobileAddItemOpen(true);
-              } else {
-                setMobileCreateListOpen(true);
+          {activeTab !== 'break' && (
+            <button
+              type="button"
+              className="mobile-fab-btn"
+              aria-haspopup="dialog"
+              aria-expanded={mobileComposerOpen || mobileCreateListOpen || mobileAddItemOpen}
+              disabled={auth.isOffline}
+              aria-label={
+                activeTab === 'memos'
+                  ? '写一条随手记'
+                  : inMobileChecklistDetail
+                    ? '添加清单条目'
+                    : '新建清单'
               }
-            }}
-          >
-            <Plus size={26} strokeWidth={2.4} />
-          </button>
+              onClick={() => {
+                if (activeTab === 'memos') {
+                  setMobileComposerOpen(true);
+                } else if (inMobileChecklistDetail) {
+                  setMobileAddItemOpen(true);
+                } else {
+                  setMobileCreateListOpen(true);
+                }
+              }}
+            >
+              <Plus size={26} strokeWidth={2.4} />
+            </button>
+          )}
         </div>
       )}
 

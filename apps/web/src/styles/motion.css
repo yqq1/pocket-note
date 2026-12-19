@@ -206,7 +206,7 @@ html[data-theme-reveal]::view-transition-new(root) {
     content: '';
     position: absolute;
     inset: 0 0 auto;
-    height: calc((100% - var(--nav-gap)) / 2);
+    height: calc((100% - 2 * var(--nav-gap)) / 3);
     border-radius: var(--radius-sm);
     background: var(--accent-soft);
     z-index: -1;
@@ -215,6 +215,10 @@ html[data-theme-reveal]::view-transition-new(root) {
 
   .nav-list[data-active='checklists']::before {
     transform: translateY(calc(100% + var(--nav-gap)));
+  }
+
+  .nav-list[data-active='break']::before {
+    transform: translateY(calc(200% + 2 * var(--nav-gap)));
   }
 
   .nav-list .nav-item.active {
@@ -237,7 +241,7 @@ html[data-theme-reveal]::view-transition-new(root) {
       visibility 0s 105ms;
   }
 
-  .desktop-page:last-child[inert] {
+  .desktop-page:not(:first-child)[inert] {
     transform: translateY(16px);
   }
 

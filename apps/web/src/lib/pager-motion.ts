@@ -1,15 +1,19 @@
 import { prefersReducedMotion } from '../hooks/useReducedMotion';
 
-// One page is half the track. Both the track and the ink use page units.
-export function createPagerMotion(track: HTMLElement, dots: HTMLElement, index: 0 | 1) {
+// The flex track has viewport width; overflowing children are each one viewport wide.
+export function createPagerMotion(track: HTMLElement, dots: HTMLElement, index: number, pageCount: number) {
   let position: number = index;
   let destination: number | null = null;
   let frame = 0;
 
   const paint = (next: number) => {
     position = next;
-    track.style.transform = `translate3d(${-50 * next}%, 0, 0)`;
-    dots.style.setProperty('--pager-progress', String(Math.min(1, Math.max(0, next))));
+    track.style.transform = `translate3d(${-100 * next}%, 0, 0)`;
+    const bounded = Math.min(pageCount - 1, Math.max(0, next));
+    const start = Math.min(pageCount - 2, Math.floor(bounded));
+    const phase = bounded - start;
+    dots.style.setProperty('--tail', String(start + Math.max(0, 1.45 * phase - 0.45)));
+    dots.style.setProperty('--head', String(start + Math.min(1, 1.45 * phase)));
   };
 
   const stop = () => {
@@ -18,7 +22,7 @@ export function createPagerMotion(track: HTMLElement, dots: HTMLElement, index: 
     return position;
   };
 
-  const settle = (target: 0 | 1, velocity = 0) => {
+  const settle = (target: number, velocity = 0) => {
     if (destination === target) return;
     stop();
     const distance = target - position;
