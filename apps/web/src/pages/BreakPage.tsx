@@ -1,10 +1,12 @@
+// Lucian UX/UI Prompt #392 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#392
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { ArrowLeft, ArrowRight, Calculator, Flag, Grid3X3, Settings, Sparkles } from 'lucide-react';
 import {
-  GAME_IDS, OPERATORS, nearbyMines, newMineGame, newSudoku, newTwentyFour,
+  GAME_IDS, OPERATORS, nearbyMines, newMineGame, restartMine, newSudoku, newTwentyFour,
   playMine, playSudoku, playTwentyFour, sudokuConflicts, sudokuWon, twentyFourWon,
   type GameId, type MineState, type Operator, type SudokuState, type TwentyFourState,
 } from '../lib/break-games';
+import { useGameTransition } from '../hooks/useGameTransition';
 import '../styles/break.css';
 
 const GAMES = {
@@ -32,25 +34,16 @@ function loadSaves(): Saves {
 
 const gridStyle = (size: number) => ({ '--break-cols': size }) as CSSProperties;
 
-export function BreakPage({ active, game, onGameChange, onSettings }: {
+export function BreakPage({ active, game: requested, onGameChange, onSettings }: {
   active: boolean; game: GameId | null; onGameChange: (game: GameId | null) => void; onSettings: () => void;
 }) {
   const [saves, setSaves] = useState(loadSaves);
   const surface = useRef<HTMLDivElement>(null);
-  const gameTitle = useRef<HTMLHeadingElement>(null);
-  const previousGame = useRef<GameId | null>(null);
-  const options = useRef<Partial<Record<GameId, HTMLButtonElement | null>>>({});
+  const { game, layer, lobby, title: gameTitle, options } = useGameTransition(requested, active);
 
   useEffect(() => {
     try { window.localStorage.setItem(SAVE_KEY, JSON.stringify(saves)); } catch { /* Play continues without persistence. */ }
   }, [saves]);
-
-  useEffect(() => {
-    if (!active || game === previousGame.current) return;
-    if (game) gameTitle.current?.focus({ preventScroll: true });
-    else if (previousGame.current) options.current[previousGame.current]?.focus({ preventScroll: true });
-    previousGame.current = game;
-  }, [game, active]);
 
   useEffect(() => {
     const node = surface.current;
@@ -81,45 +74,48 @@ export function BreakPage({ active, game, onGameChange, onSettings }: {
   };
 
   return (
-    <div className="break-page" ref={surface}>
-      {game ? (
-        <div data-pager-ignore className="break-play">
-          <div className="page-topbar break-topbar">
-            <button type="button" className="btn-ghost break-back" onClick={() => onGameChange(null)}>
-              <ArrowLeft size={17} aria-hidden="true" /> 游戏列表
-            </button>
-            <span className="break-level tabular">第 {saves[game].level} 关</span>
+    <div className="break-stage" ref={surface}>
+      {game && (
+        <div ref={layer} className="break-page break-layer" inert={!requested} data-pager-ignore>
+          <div className="break-play">
+            <div className="page-topbar break-topbar">
+              <button type="button" className="btn-ghost break-back" onClick={() => onGameChange(null)}>
+                <ArrowLeft size={17} aria-hidden="true" /> 游戏列表
+              </button>
+              <span className="break-level tabular">第 {saves[game].level} 关</span>
+            </div>
+            <h1 ref={gameTitle} tabIndex={-1} className="page-heading break-game-title">{GAMES[game].title}</h1>
+            <div className="break-body">
+              {game === 'mines' && <MineGame active={active && !!requested} state={saves.mines} onChange={(state) => save('mines', state)} />}
+              {game === 'twentyFour' && <TwentyFourGame state={saves.twentyFour} onChange={(state) => save('twentyFour', state)} />}
+              {game === 'sudoku' && <SudokuGame state={saves.sudoku} onChange={(state) => save('sudoku', state)} />}
+            </div>
           </div>
-          <h1 ref={gameTitle} tabIndex={-1} className="page-heading break-game-title">{GAMES[game].title}</h1>
-          {game === 'mines' && <MineGame state={saves.mines} onChange={(state) => save('mines', state)} />}
-          {game === 'twentyFour' && <TwentyFourGame state={saves.twentyFour} onChange={(state) => save('twentyFour', state)} />}
-          {game === 'sudoku' && <SudokuGame state={saves.sudoku} onChange={(state) => save('sudoku', state)} />}
         </div>
-      ) : (
-        <>
-          <div className="page-topbar break-topbar">
-            <h1 className="page-heading">歇一会</h1>
-            <button type="button" className="icon-btn break-settings" aria-label="设置" onClick={onSettings}>
-              <Settings size={19} aria-hidden="true" />
-            </button>
-          </div>
-          <p className="break-intro">挑一个小游戏，按自己的节奏来。</p>
-          <div className="break-picker" aria-label="游戏列表">
-            {GAME_IDS.map((id) => {
-              const { title, detail, icon: Icon } = GAMES[id];
-              return (
-                <button type="button" className="break-game-card" key={id}
-                  ref={(el) => { options.current[id] = el; }} onClick={() => onGameChange(id)}>
-                  <span className="break-game-mark"><Icon size={21} strokeWidth={1.65} aria-hidden="true" /></span>
-                  <span className="break-card-copy"><strong>{title}</strong><span>{detail}</span></span>
-                  <span className="break-card-meta"><span>第 {saves[id].level} 关</span><ArrowRight size={15} aria-hidden="true" /></span>
-                </button>
-              );
-            })}
-          </div>
-          <p className="break-note"><Sparkles size={14} aria-hidden="true" /> 不限时，进度只留在这台设备。</p>
-        </>
       )}
+      <div ref={lobby} className="break-page break-lobby" inert={!!game}>
+        <div className="page-topbar break-topbar">
+          <h1 className="page-heading">歇一会</h1>
+          <button type="button" className="icon-btn break-settings" aria-label="设置" onClick={onSettings}>
+            <Settings size={19} aria-hidden="true" />
+          </button>
+        </div>
+        <p className="break-intro">挑一个小游戏，按自己的节奏来。</p>
+        <div className="break-picker" aria-label="游戏列表">
+          {GAME_IDS.map((id) => {
+            const { title, detail, icon: Icon } = GAMES[id];
+            return (
+              <button type="button" className="break-game-card" key={id}
+                ref={(el) => { options.current[id] = el; }} onClick={() => onGameChange(id)}>
+                <span className="break-game-mark"><Icon size={21} strokeWidth={1.65} aria-hidden="true" /></span>
+                <span className="break-card-copy"><strong>{title}</strong><span>{detail}</span></span>
+                <span className="break-card-meta"><span>第 {saves[id].level} 关</span><ArrowRight size={15} aria-hidden="true" /></span>
+              </button>
+            );
+          })}
+        </div>
+        <p className="break-note"><Sparkles size={14} aria-hidden="true" /> 不限时，进度只留在这台设备。</p>
+      </div>
     </div>
   );
 }
@@ -138,17 +134,32 @@ function GameResult({ result, onNext, onRetry }: {
   );
 }
 
-function MineGame({ state, onChange }: { state: MineState; onChange: (state: MineState) => void }) {
+const FLAG_HOLD_MS = 150;
+
+function MineGame({ active, state, onChange }: { active: boolean; state: MineState; onChange: (state: MineState) => void }) {
   const [flag, setFlag] = useState(false);
-  const press = useRef<{ id: number; x: number; y: number; timer: number } | null>(null);
-  const skipClick = useRef(false);
+  const [preview, setPreview] = useState<number | null>(null);
+  const press = useRef<{
+    cell: number; id: number; x: number; y: number; left: number; top: number;
+    timer?: number; dragging: boolean; started: number;
+  } | null>(null);
   const clearPress = () => {
-    if (press.current) window.clearTimeout(press.current.timer);
+    window.clearTimeout(press.current?.timer);
     press.current = null;
+    setPreview(null);
   };
-  useEffect(() => clearPress, []);
+  useEffect(() => {
+    if (!active) return;
+    window.addEventListener('blur', clearPress);
+    document.addEventListener('visibilitychange', clearPress);
+    return () => {
+      window.removeEventListener('blur', clearPress);
+      document.removeEventListener('visibilitychange', clearPress);
+      clearPress();
+    };
+  }, [active]);
   const update = (cell: number, mark: boolean) => onChange(playMine(state, cell, mark));
-  const restart = (level: number) => { clearPress(); setFlag(false); onChange(newMineGame(level)); };
+  const restart = () => { clearPress(); setFlag(false); onChange(restartMine(state)); };
 
   return (
     <>
@@ -159,55 +170,78 @@ function MineGame({ state, onChange }: { state: MineState; onChange: (state: Min
           <button className="btn-ghost" type="button" aria-pressed={flag} onClick={() => setFlag(true)}>插旗</button>
         </div>
       </div>
-      <div className="break-grid break-mine-grid" role="group" aria-label="扫雷棋盘" style={gridStyle(state.size)}>
-        {Array.from({ length: state.size ** 2 }, (_, i) => {
-          const open = state.open.includes(i);
-          const marked = state.flags.includes(i);
-          const mine = state.status === 'lost' && state.mines?.includes(i);
-          const count = open ? nearbyMines(state, i) : 0;
-          const label = mine ? '地雷' : open ? (count ? '周围 ' + count + ' 雷' : '空白') : marked ? '已插旗' : '未翻开';
-          return <button key={i} type="button" className="break-cell"
-            data-open={open || undefined} data-flag={marked || undefined} data-danger={mine || undefined}
-            aria-label={'第 ' + (Math.floor(i / state.size) + 1) + ' 行第 ' + (i % state.size + 1) + ' 格：' + label}
-            aria-disabled={open || state.status !== 'playing'}
-            onPointerDown={(event) => {
-              clearPress();
-              skipClick.current = false;
-              if (!event.isPrimary || event.button !== 0 || event.pointerType === 'mouse' ||
-                  open || state.status !== 'playing') return;
-              const { pointerId: id, clientX: x, clientY: y } = event;
-              press.current = { id, x, y, timer: window.setTimeout(() => {
-                skipClick.current = true;
-                update(i, true);
-              }, 150) };
-            }}
-            onPointerMove={(event) => {
-              const pending = press.current;
-              if (pending?.id === event.pointerId &&
-                  Math.hypot(event.clientX - pending.x, event.clientY - pending.y) > 9) {
-                clearPress();
-                skipClick.current = true;
-              }
-            }}
-            onPointerUp={clearPress} onPointerCancel={clearPress} onLostPointerCapture={clearPress}
-            onClick={(event) => {
-              if (event.detail !== 0 && skipClick.current) { skipClick.current = false; return; }
-              update(i, flag);
-            }}
-            onContextMenu={(event) => {
-              event.preventDefault();
-              const native = event.nativeEvent as PointerEvent;
-              if (!press.current && !skipClick.current && (!native.pointerType || native.pointerType === 'mouse')) update(i, true);
-            }}>
-            {mine ? '✳' : open ? count || '' : marked && <Flag size={14} aria-hidden="true" />}
-          </button>;
-        })}
+      <div className="mine-viewport" key={state.level}
+        onPointerDown={(event) => {
+          if (!event.isPrimary || event.button !== 0) return;
+          const { pointerId: id, clientX: x, clientY: y, currentTarget: viewport } = event;
+          const button = (event.target as Element).closest<HTMLButtonElement>('[data-cell]');
+          const i = button ? Number(button.dataset.cell) : -1;
+          viewport.setPointerCapture(id);
+          press.current = { cell: i, id, x, y, left: viewport.scrollLeft, top: viewport.scrollTop,
+            dragging: false, started: event.timeStamp };
+          if (i >= 0 && !state.open.includes(i) && state.status === 'playing' &&
+              (state.flags.includes(i) || state.flags.length < state.total)) {
+            press.current.timer = window.setTimeout(() => {
+              if (!press.current || press.current.dragging) return;
+              setPreview(i);
+            }, FLAG_HOLD_MS);
+          }
+        }}
+        onPointerMove={(event) => {
+          const pending = press.current;
+          if (pending?.id !== event.pointerId) return;
+          const dx = event.clientX - pending.x;
+          const dy = event.clientY - pending.y;
+          if (!pending.dragging && Math.hypot(dx, dy) <= 9) return;
+          pending.dragging = true;
+          window.clearTimeout(pending.timer);
+          setPreview(null);
+          event.currentTarget.scrollTo(pending.left - dx, pending.top - dy);
+        }}
+        onPointerUp={(event) => {
+          const pending = press.current;
+          if (pending?.id !== event.pointerId) return;
+          clearPress();
+          if (pending.dragging || pending.cell < 0) return;
+          // A delayed preview timer must never turn a hold into a reveal.
+          update(pending.cell, flag || preview === pending.cell || event.timeStamp - pending.started >= FLAG_HOLD_MS);
+        }}
+        onPointerCancel={clearPress} onLostPointerCapture={clearPress}
+      >
+        <div className="break-grid break-mine-grid" role="group" aria-label="扫雷棋盘" style={gridStyle(state.size)}>
+          {Array.from({ length: state.size ** 2 }, (_, i) => {
+            const open = state.open.includes(i);
+            const marked = state.flags.includes(i) !== (preview === i);
+            const mine = state.status === 'lost' && state.mines?.includes(i);
+            const count = open ? nearbyMines(state, i) : 0;
+            const label = mine ? '地雷' : open ? (count ? '周围 ' + count + ' 雷' : '空白') : marked ? '已插旗' : '未翻开';
+            return <button key={i} type="button" className="break-cell" data-cell={i}
+              data-open={open || undefined} data-flag={marked || undefined} data-danger={mine || undefined}
+              aria-label={'第 ' + (Math.floor(i / state.size) + 1) + ' 行第 ' + (i % state.size + 1) + ' 格：' + label}
+              aria-disabled={open || state.status !== 'playing'}
+              onClick={(event) => { if (event.detail === 0) update(i, flag); }}
+              onContextMenu={(event) => {
+                event.preventDefault();
+                const native = event.nativeEvent as PointerEvent;
+                if (!press.current && (!native.pointerType || native.pointerType === 'mouse')) update(i, true);
+              }}>
+              {mine ? '✳' : open ? count || '' : marked && <Flag size={14} aria-hidden="true" />}
+            </button>;
+          })}
+        </div>
       </div>
-      <p className="break-mine-help">长按格子或右键插旗，再按一次取消。</p>
-      <GameResult result={state.status} onNext={() => restart(state.level + 1)} onRetry={() => restart(state.level)} />
+      <p className="break-mine-help">长按预览，松手插旗或取消。右键也可插旗。</p>
+      <GameResult result={state.status} onNext={restart} onRetry={restart} />
     </>
   );
 }
+
+const pencilRings = [
+  'M24 17 Q46 5 63 8 C84 11 93 31 92 49 Q91 72 73 87 C64 96 39 96 24 89 Q6 80 7 58 C7 43 14 30 30 16 Q52 0 73 9 Q82 13 86 21',
+  'M33 12 Q57 2 74 13 C96 25 96 56 85 74 Q69 102 32 90 C9 83 2 56 11 36 Q24 5 56 7 Q74 7 83 23',
+  'M18 25 C34 4 67 2 82 20 Q103 52 80 78 C63 98 32 98 16 80 Q1 60 13 35 C22 12 52 2 71 11 Q82 16 87 26',
+  'M29 15 Q58 0 80 19 C98 36 96 68 74 85 Q49 102 23 85 C1 71 5 39 23 22 Q43 2 68 10 Q81 14 85 20',
+];
 
 const tileValue = (tile: TwentyFourState['tiles'][number]) => tile.d === 1 ? String(tile.n) : tile.n + '/' + tile.d;
 
@@ -244,14 +278,12 @@ function TwentyFourGame({ state, onChange }: { state: TwentyFourState; onChange:
       <div className="break-numbers" role="group" aria-label="可选数字">
         {state.tiles.map((t) => (
           <button type="button" key={t.id} className="break-number" aria-pressed={picked.includes(t.id)}
-            aria-label={tileValue(t)} data-fraction={t.d !== 1 || undefined}
+            aria-label={tileValue(t)} data-fraction={t.d !== 1 || tileValue(t).length > 2 || undefined}
             disabled={state.tiles.length === 1} onClick={() => choose(t.id)}>
             <strong>{tileValue(t)}</strong>
-            {picked.includes(t.id) && (
-              <svg className="break-pencil-ring" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-                <path pathLength="1" d="M 53 5 C 77 4 94 23 95 48 C 96 73 78 95 51 95 C 24 96 6 78 5 53 C 4 27 22 6 53 5" />
-              </svg>
-            )}
+            <svg className="break-pencil-ring" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              <path pathLength="1" d={pencilRings[t.id % pencilRings.length]} />
+            </svg>
           </button>
         ))}
       </div>

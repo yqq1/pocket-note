@@ -1,3 +1,5 @@
+/* Lucian UX/UI Prompt #289 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#289 */
+/* Lucian UX/UI Prompt #305 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#305 */
 .memos-container {
   position: relative;
 }
@@ -286,23 +288,53 @@ html[data-theme-reveal]::view-transition-new(root) {
       visibility 0s 160ms;
   }
 
-  .modal-backdrop[aria-labelledby='settings-title'] .modal-panel {
-    transform-origin: left bottom;
-    transform: translate(-12px, 10px) scale(.96);
-    transition: transform 260ms var(--ease-enter), opacity 165ms ease-out;
+  .modal-backdrop[data-general][data-state] .modal-panel {
+    transform: scale(.5);
+    opacity: 0;
+    transition: transform 350ms cubic-bezier(.3, 1.4, .5, 1), opacity 200ms ease;
   }
 
-  .modal-backdrop[aria-labelledby='settings-title'][data-state='open'] .modal-panel {
+  .modal-backdrop[data-general][data-state='open'] .modal-panel {
     transform: none;
-  }
-
-  .modal-backdrop[aria-labelledby='settings-title'][data-state='closing'] .modal-panel {
-    transform: translate(-6px, 6px) scale(.985);
-    transition: transform 140ms ease-in, opacity 125ms ease-out;
+    opacity: 1;
   }
 }
 
+/* Keep one shade and hit barrier while the two dialogs exchange places. */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 59;
+  pointer-events: none;
+  background: rgba(20, 20, 18, .48);
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+body:has(> .modal-backdrop[data-general])::after { pointer-events: auto; }
+body:has(> .modal-backdrop[data-general][data-state='open'])::after,
+body:has(> .modal-backdrop[data-general][data-state='closing'] ~ .modal-backdrop[data-general][data-state='entering'])::after {
+  opacity: 1;
+}
+.modal-backdrop[data-general][data-state] {
+  background: transparent;
+  opacity: 1;
+  transition: none;
+  overflow: clip;
+}
+@media (prefers-reduced-motion: reduce) {
+  body::after { transition-duration: 120ms; }
+}
+
 @media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  .modal-backdrop[data-general][data-state] .modal-panel {
+    opacity: 1;
+    transform: translateY(105%);
+    transition: transform 450ms cubic-bezier(.3, 1.1, .4, 1);
+  }
+
+  .modal-backdrop[data-general][data-state='open'] .modal-panel { transform: none; }
+
   .checklists-layout {
     --stack-time: 310ms;
     --stack-ease: cubic-bezier(.24,.74,.24,1);

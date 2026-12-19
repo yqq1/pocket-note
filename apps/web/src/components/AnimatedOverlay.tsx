@@ -88,6 +88,20 @@ export function AnimatedOverlay({
     }
   }, [open, backdropRef]);
 
+  const general = variant === 'modal' && !fabSheet;
+  useLayoutEffect(() => {
+    if (!general || (state !== 'entering' && state !== 'closing')) return;
+    const panel = backdropRef.current?.querySelector<HTMLElement>('.modal-panel');
+    const trigger = state === 'closing' ? fallbackTriggerRef.current : lastTriggerRef.current;
+    if (!panel || !trigger?.isConnected) return;
+    const rect = trigger.getBoundingClientRect();
+    // At half scale, the centre travels halfway to the transform origin.
+    const x = rect.left + rect.width / 2 - panel.offsetLeft;
+    const y = rect.top + rect.height / 2 - panel.offsetTop;
+    panel.style.transformOrigin = (2 * x - panel.offsetWidth / 2) + 'px ' +
+      (2 * y - panel.offsetHeight / 2) + 'px';
+  }, [general, state, backdropRef]);
+
   // Register in global overlayStack while rendered
   useEffect(() => {
     if (!rendered) return;
@@ -250,6 +264,7 @@ export function AnimatedOverlay({
     <div
       ref={backdropRef}
       className={fabSheet ? `${backdropClass} fab-sheet` : backdropClass}
+      data-general={general || undefined}
       data-state={state}
       data-superseded={superseded ? 'true' : undefined}
       inert={state === 'closing'}

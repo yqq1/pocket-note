@@ -471,7 +471,7 @@ export function App() {
             <span className="pager-ink" aria-hidden="true" />
           </nav>
 
-          {activeTab !== 'break' && (
+          <div className="mobile-fab-roll" inert={activeTab === 'break'}>
             <button
               type="button"
               className="mobile-fab-btn"
@@ -497,7 +497,7 @@ export function App() {
             >
               <Plus size={26} strokeWidth={2.4} />
             </button>
-          )}
+          </div>
         </div>
       )}
 

@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  OPERATORS, combine, nearbyMines, newMineGame, newSudoku, newTwentyFour,
+  OPERATORS, combine, nearbyMines, newMineGame, restartMine, newSudoku, newTwentyFour,
   playMine, playSudoku, playTwentyFour, sudokuSolutionCount, sudokuWon, twentyFourWon,
 } from '../src/lib/break-games.ts';
 
 test('mines: every possible first tap and its neighbors are safe', () => {
-  for (let level = 1; level <= 7; level++) {
+  for (let level = 1; level <= 11; level++) {
     const game = newMineGame(level);
     for (let i = 0; i < game.size ** 2; i++) {
       const next = playMine(game, i);
@@ -30,6 +30,32 @@ test('mines: flags, loss, win, and terminal actions', () => {
     if (!next.mines.includes(i)) next = playMine(next, i);
   }
   assert.equal(next.status, 'won');
+});
+
+test('mines: progression and fresh layouts after the cap', () => {
+  [[5,3],[5,4],[6,6],[7,8],[8,10],[8,13],[10,20],[12,30],[14,42],[16,56],[16,56]]
+    .forEach((spec, i) => {
+      const { size, total } = newMineGame(i + 1);
+      assert.deepEqual([size, total], spec);
+    });
+  assert.notDeepEqual(playMine(newMineGame(10), 0).mines, playMine(newMineGame(11), 0).mines);
+});
+
+test('mines: resume a legacy ninth board, retry, then win at the new cap', () => {
+  const old = playMine(playMine({ ...newMineGame(6), level: 9 }, 63, true), 0);
+  let game = JSON.parse(JSON.stringify(old));
+  assert.deepEqual(restartMine(game), { ...newMineGame(6), level: 9 });
+  game = playMine(game, 63, true);
+  for (const level of [9, 10]) {
+    assert.equal(game.level, level);
+    assert.equal(playMine(game, game.mines[0]).status, 'lost');
+    for (let i = 0; i < game.size ** 2; i++) {
+      if (!game.mines.includes(i)) game = playMine(game, i);
+    }
+    assert.equal(game.status, 'won');
+    assert.deepEqual(restartMine(game), newMineGame(level + 1));
+    game = playMine(restartMine(game), 0);
+  }
 });
 
 function hasSolution(tiles) {

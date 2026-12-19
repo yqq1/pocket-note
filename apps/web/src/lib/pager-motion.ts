@@ -10,6 +10,7 @@ export function createPagerMotion(track: HTMLElement, dots: HTMLElement, index: 
     position = next;
     track.style.transform = `translate3d(${-100 * next}%, 0, 0)`;
     const bounded = Math.min(pageCount - 1, Math.max(0, next));
+    dots.parentElement?.style.setProperty('--fab-roll', String(Math.max(0, bounded - 1)));
     const start = Math.min(pageCount - 2, Math.floor(bounded));
     const phase = bounded - start;
     dots.style.setProperty('--tail', String(start + Math.max(0, 1.45 * phase - 0.45)));

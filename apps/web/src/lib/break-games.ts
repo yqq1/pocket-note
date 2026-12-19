@@ -25,11 +25,19 @@ export type MineState = {
   status: 'playing' | 'won' | 'lost';
 };
 
+const mineLevels = [
+  [5, 3], [5, 4], [6, 6], [7, 8], [8, 10], [8, 13],
+  [10, 20], [12, 30], [14, 42], [16, 56],
+] as const;
+
 export function newMineGame(level = 1): MineState {
-  const idx = Math.min(level - 1, 5);
-  const size = [5, 5, 6, 7, 8, 8][idx]!;
-  const total = [3, 4, 6, 8, 10, 13][idx]!;
+  const [size, total] = mineLevels[Math.min(level, mineLevels.length) - 1]!;
   return { level, size, total, mines: null, open: [], flags: [], status: 'playing' };
+}
+
+export function restartMine(state: MineState): MineState {
+  if (state.status === 'won') return newMineGame(state.level + 1);
+  return { ...state, mines: null, open: [], flags: [], status: 'playing' };
 }
 
 function neighbors(size: number, index: number) {

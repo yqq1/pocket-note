@@ -2131,6 +2131,12 @@ textarea::placeholder {
       scaleX(calc(1 + 4.2 * (var(--head) - var(--tail))));
   }
 
+  .mobile-fab-roll {
+    display: flex;
+    --travel: calc(var(--fab-size) + var(--fab-gap) + env(safe-area-inset-right, 0px) + 26px);
+    transform: translateX(calc(var(--travel) * var(--fab-roll, 0))) rotate(calc(210deg * var(--fab-roll, 0)));
+  }
+
   .mobile-fab-btn {
     pointer-events: auto;
     width: var(--fab-size);

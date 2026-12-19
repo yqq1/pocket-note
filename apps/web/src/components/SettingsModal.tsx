@@ -289,7 +289,8 @@ export function SettingsModal({
           <button
             type="button"
             className="btn-secondary btn-full"
-            onClick={() => {
+            onClick={(event) => {
+              event.currentTarget.focus({ preventScroll: true });
               onClose();
               onChangeServer();
             }}
