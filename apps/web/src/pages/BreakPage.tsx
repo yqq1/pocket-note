@@ -179,7 +179,7 @@ function MineGame({ state, onChange }: { state: MineState; onChange: (state: Min
               press.current = { id, x, y, timer: window.setTimeout(() => {
                 skipClick.current = true;
                 update(i, true);
-              }, 450) };
+              }, 150) };
             }}
             onPointerMove={(event) => {
               const pending = press.current;
@@ -247,6 +247,11 @@ function TwentyFourGame({ state, onChange }: { state: TwentyFourState; onChange:
             aria-label={tileValue(t)} data-fraction={t.d !== 1 || undefined}
             disabled={state.tiles.length === 1} onClick={() => choose(t.id)}>
             <strong>{tileValue(t)}</strong>
+            {picked.includes(t.id) && (
+              <svg className="break-pencil-ring" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                <path pathLength="1" d="M 53 5 C 77 4 94 23 95 48 C 96 73 78 95 51 95 C 24 96 6 78 5 53 C 4 27 22 6 53 5" />
+              </svg>
+            )}
           </button>
         ))}
       </div>
