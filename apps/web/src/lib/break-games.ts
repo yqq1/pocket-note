@@ -20,6 +20,7 @@ export type MineState = {
   size: number;
   total: number;
   mines: number[] | null;
+  previousMines?: number[];
   open: number[];
   flags: number[];
   status: 'playing' | 'won' | 'lost';
@@ -37,7 +38,8 @@ export function newMineGame(level = 1): MineState {
 
 export function restartMine(state: MineState): MineState {
   if (state.status === 'won') return newMineGame(state.level + 1);
-  return { ...state, mines: null, open: [], flags: [], status: 'playing' };
+  return { ...state, previousMines: state.mines ?? state.previousMines,
+    mines: null, open: [], flags: [], status: 'playing' };
 }
 
 function neighbors(size: number, index: number) {
@@ -56,6 +58,19 @@ export function nearbyMines(state: MineState, cell: number) {
   return neighbors(state.size, cell).filter((i) => state.mines?.includes(i)).length;
 }
 
+function placeMines(state: MineState, cell: number) {
+  const safe = [cell, ...neighbors(state.size, cell)];
+  const previous = state.previousMines;
+  const seed = state.level * 977 + cell + (previous ? Math.floor(Math.random() * 2 ** 32) : 0);
+  const candidates = shuffled(range(state.size ** 2).filter((i) => !safe.includes(i)), seed);
+  const mines = candidates.slice(0, state.total);
+  // A different shuffle can still pick the same set, especially on small boards.
+  if (previous && mines.every((i) => previous.includes(i))) {
+    mines[0] = candidates[state.total]!;
+  }
+  return mines;
+}
+
 export function playMine(state: MineState, cell: number, flag = false): MineState {
   if (!Number.isInteger(cell) || cell < 0 || cell >= state.size ** 2 ||
       state.status !== 'playing' || state.open.includes(cell)) return state;
@@ -65,11 +80,8 @@ export function playMine(state: MineState, cell: number, flag = false): MineStat
       ? state.flags.filter((i) => i !== cell) : [...state.flags, cell] };
   }
   if (state.flags.includes(cell)) return state;
-  const safe = [cell, ...neighbors(state.size, cell)];
-  const mines = state.mines ?? shuffled(
-    range(state.size ** 2).filter((i) => !safe.includes(i)), state.level * 977 + cell,
-  ).slice(0, state.total);
-  const next = { ...state, mines };
+  const mines = state.mines ?? placeMines(state, cell);
+  const next = { ...state, mines, previousMines: undefined };
   if (mines.includes(cell)) return { ...next, status: 'lost' };
 
   const open = new Set(state.open);

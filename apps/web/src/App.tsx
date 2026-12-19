@@ -448,6 +448,7 @@ export function App() {
         <div className="mobile-floating-bar">
           <nav
             ref={pager.dotsRef}
+            data-tab={activeTab}
             className={`mobile-pager-dots ${inMobileChecklistDetail || inBreakGame ? 'hidden' : ''}`}
             aria-label="页面切换"
             aria-hidden={inMobileChecklistDetail || inBreakGame}

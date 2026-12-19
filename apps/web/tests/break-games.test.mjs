@@ -41,10 +41,26 @@ test('mines: progression and fresh layouts after the cap', () => {
   assert.notDeepEqual(playMine(newMineGame(10), 0).mines, playMine(newMineGame(11), 0).mines);
 });
 
+test('mines: retry changes mine positions even with the same first tap and seed', (t) => {
+  t.mock.method(Math, 'random', () => 0);
+  for (const level of [1, 6, 10]) {
+    const game = playMine(newMineGame(level), 0);
+    const lost = playMine(game, game.mines[0]);
+    assert.equal(lost.status, 'lost');
+    const retry = JSON.parse(JSON.stringify(restartMine(lost)));
+    const next = playMine(restartMine(retry), 0);
+    assert.notDeepEqual(new Set(next.mines), new Set(game.mines));
+    assert.equal(new Set(next.mines).size, game.total);
+    assert(next.open.includes(0));
+    assert.equal(nearbyMines(next, 0), 0);
+    assert.deepEqual(playMine(next, next.mines[0]).mines, next.mines);
+  }
+});
+
 test('mines: resume a legacy ninth board, retry, then win at the new cap', () => {
   const old = playMine(playMine({ ...newMineGame(6), level: 9 }, 63, true), 0);
   let game = JSON.parse(JSON.stringify(old));
-  assert.deepEqual(restartMine(game), { ...newMineGame(6), level: 9 });
+  assert.deepEqual(restartMine(game), { ...newMineGame(6), level: 9, previousMines: old.mines });
   game = playMine(game, 63, true);
   for (const level of [9, 10]) {
     assert.equal(game.level, level);
