@@ -1,6 +1,7 @@
 // Lucian UX/UI Prompt #047 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#047
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { formatCentsDisplay, type ExpenseExportRange } from '@pocket-note/shared';
+import { useLiquidPillScrub } from '../../hooks/useLiquidPillScrub';
 import { prefersReducedMotion } from '../../hooks/useReducedMotion';
 
 export interface PeriodOption {
@@ -23,11 +24,6 @@ export function PeriodRangeControl({
   onChange,
   ariaLabel = '账单导出范围',
 }: PeriodRangeControlProps) {
-  const segRef = useRef<HTMLDivElement>(null);
-  const knobRef = useRef<HTMLSpanElement>(null);
-  const optRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const prevIdxRef = useRef(options.findIndex((o) => o.value === value));
-
   const activeIndex = Math.max(
     0,
     options.findIndex((o) => o.value === value),
@@ -40,42 +36,22 @@ export function PeriodRangeControl({
   const shownRef = useRef({ cents: activeOption.totalCents, count: activeOption.count });
   const rafRef = useRef(0);
 
-  const placeKnob = useCallback(
-    (dir: number) => {
-      const seg = segRef.current;
-      const knob = knobRef.current;
-      const target = optRefs.current[activeIndex];
-      if (!seg || !knob || !target) return;
-
-      seg.classList.toggle('go-r', dir > 0);
-      seg.classList.toggle('go-l', dir < 0);
-      knob.style.setProperty('--l', `${target.offsetLeft}px`);
-      knob.style.setProperty(
-        '--r',
-        `${seg.clientWidth - target.offsetLeft - target.offsetWidth}px`,
-      );
+  const handleSelectIndex = useCallback(
+    (index: number) => {
+      const next = options[index];
+      if (next && next.value !== value) {
+        onChange(next.value);
+      }
     },
-    [activeIndex],
+    [onChange, options, value],
   );
 
-  useLayoutEffect(() => {
-    const dir =
-      prevIdxRef.current === activeIndex
-        ? 0
-        : activeIndex > prevIdxRef.current
-          ? 1
-          : -1;
-    prevIdxRef.current = activeIndex;
-    placeKnob(dir);
-  }, [activeIndex, placeKnob]);
-
-  useEffect(() => {
-    const seg = segRef.current;
-    if (!seg || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => placeKnob(0));
-    ro.observe(seg);
-    return () => ro.disconnect();
-  }, [placeKnob]);
+  const { containerRef, thumbRef, getItemRef, focusItem, containerHandlers } =
+    useLiquidPillScrub({
+      count: options.length,
+      activeIndex,
+      onSelect: handleSelectIndex,
+    });
 
   useEffect(() => {
     cancelAnimationFrame(rafRef.current);
@@ -126,30 +102,38 @@ export function PeriodRangeControl({
     const next = options[nextIdx];
     if (!next) return;
     onChange(next.value);
-    optRefs.current[nextIdx]?.focus();
+    focusItem(nextIdx);
   };
 
   return (
     <div className="ux">
-      <div ref={segRef} className="u047-seg" role="radiogroup" aria-label={ariaLabel}>
-        <span ref={knobRef} className="u047-knob" aria-hidden="true" />
+      <div
+        ref={containerRef}
+        className="u047-seg liquid-pill-track"
+        role="radiogroup"
+        aria-label={ariaLabel}
+        {...containerHandlers}
+      >
+        <span
+          ref={thumbRef}
+          className="u047-knob liquid-pill-thumb"
+          aria-hidden="true"
+        />
         {options.map((opt, i) => {
           const checked = opt.value === value;
           return (
             <button
               key={opt.value}
-              ref={(el) => {
-                optRefs.current[i] = el;
-              }}
+              ref={getItemRef(i)}
               type="button"
               role="radio"
               aria-checked={checked}
               tabIndex={checked ? 0 : -1}
-              className="u047-opt"
-              onClick={() => onChange(opt.value)}
+              className="u047-opt liquid-pill-opt"
+              onClick={() => handleSelectIndex(i)}
               onKeyDown={(e) => handleKeyDown(i, e)}
             >
-              {opt.label}
+              <span className="liquid-pill-label">{opt.label}</span>
             </button>
           );
         })}

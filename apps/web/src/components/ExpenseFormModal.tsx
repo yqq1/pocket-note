@@ -388,7 +388,9 @@ export function ExpenseFormModal({
           key={shakeKey > 0 ? `disp-${shakeKey}` : 'disp'}
           className={`expense-sheet-display ${shakeKey > 0 ? 'is-shake' : ''}`}
         >
-          <div className="expense-note-slot">
+          <label
+            className={`expense-note-slot ${isReadOnlyDetail ? 'is-readonly' : ''}`}
+          >
             <PenLine size={15} className="expense-note-icon" aria-hidden="true" />
             <input
               ref={noteInputRef}
@@ -415,6 +417,11 @@ export function ExpenseFormModal({
                 type="button"
                 className="icon-btn expense-return-pad-btn"
                 aria-label="切回数字键盘"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  noteInputRef.current?.blur();
+                }}
                 onPointerDown={(e) => {
                   e.preventDefault();
                   noteInputRef.current?.blur();
@@ -423,7 +430,7 @@ export function ExpenseFormModal({
                 <Calculator size={16} />
               </button>
             )}
-          </div>
+          </label>
 
           <button
             type="button"

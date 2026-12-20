@@ -12,6 +12,25 @@ function applyTheme(mode: ThemeMode) {
   document.documentElement.dataset.theme = resolveTheme(mode);
 }
 
+export type ThemeRevealOrigin =
+  | MouseEvent<HTMLButtonElement>
+  | { x: number; y: number }
+  | undefined;
+
+function resolveRevealPoint(origin: ThemeRevealOrigin): { x: number; y: number } {
+  if (!origin) {
+    return { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+  }
+  if ('currentTarget' in origin) {
+    const rect = origin.currentTarget.getBoundingClientRect();
+    return {
+      x: origin.detail ? origin.clientX : rect.left + rect.width / 2,
+      y: origin.detail ? origin.clientY : rect.top + rect.height / 2,
+    };
+  }
+  return { x: origin.x, y: origin.y };
+}
+
 function clearReveal(root: HTMLElement) {
   delete root.dataset.themeReveal;
   root.style.removeProperty('--reveal-origin');
@@ -40,7 +59,7 @@ export function useTheme() {
     return () => mq.removeEventListener('change', onChange);
   }, [mode]);
 
-  const setTheme = useCallback((next: ThemeMode, event: MouseEvent<HTMLButtonElement>) => {
+  const setTheme = useCallback((next: ThemeMode, origin?: ThemeRevealOrigin) => {
     requested.current = next;
     void setStoredTheme(next);
     const root = document.documentElement;
@@ -57,9 +76,7 @@ export function useTheme() {
       return;
     }
 
-    const rect = event.currentTarget.getBoundingClientRect();
-    const x = event.detail ? event.clientX : rect.left + rect.width / 2;
-    const y = event.detail ? event.clientY : rect.top + rect.height / 2;
+    const { x, y } = resolveRevealPoint(origin);
     const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
     root.style.setProperty('--reveal-origin', `${x}px ${y}px`);
     root.style.setProperty('--reveal-radius', `${Math.ceil(radius)}px`);

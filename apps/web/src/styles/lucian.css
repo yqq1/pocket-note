@@ -58,6 +58,45 @@
   }
 }
 
+/* ==================== Shared Liquid Pill Scrub Engine ==================== */
+.liquid-pill-track {
+  position: relative;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.liquid-pill-track[data-scrubbing='true'] {
+  cursor: grabbing;
+}
+
+.liquid-pill-thumb {
+  position: absolute;
+  left: 0;
+  width: var(--pill-w, 0px);
+  transform: translate3d(var(--pill-x, 0px), 0, 0);
+  pointer-events: none;
+  will-change: transform, width;
+}
+
+.liquid-pill-opt {
+  position: relative;
+  z-index: 1;
+}
+
+.liquid-pill-label {
+  display: inline-block;
+  transform: scale(calc(0.96 + 0.06 * var(--p, 0)));
+  transform-origin: center;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liquid-pill-label {
+    transform: none;
+  }
+}
+
 /* ==================== #039 Sliding pill tabs (category picker) ==================== */
 /* Lucian UX/UI Prompt #039 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#039 */
 .u039-tabs {
@@ -75,17 +114,11 @@
 }
 
 .u039-pill {
-  position: absolute;
-  left: 0;
   top: 4px;
   bottom: 4px;
-  width: var(--w, 0px);
   border-radius: 999px;
   background: var(--ux-accent-soft);
   box-shadow: inset 0 0 0 1px var(--accent-border), 0 4px 10px -8px var(--ux-shadow-strong);
-  transform: translateX(var(--x, 4px));
-  transition: transform 0.5s var(--ux-spring), width 0.5s var(--ux-spring);
-  pointer-events: none;
 }
 
 .u039-tabs.compact .u039-pill {
@@ -106,8 +139,8 @@
   font-size: 13px;
   font-weight: 550;
   color: var(--ux-ink-2);
+  color: color-mix(in srgb, var(--ux-accent-2) calc(var(--p, 0) * 100%), var(--ux-ink-2));
   white-space: nowrap;
-  transition: color 0.35s var(--ux-ease);
 }
 
 .u039-tabs.compact .u039-tab {
@@ -116,7 +149,6 @@
 }
 
 .u039-tab[aria-checked='true'] {
-  color: var(--ux-accent-2);
   font-weight: 650;
 }
 
@@ -156,23 +188,11 @@
 }
 
 .u047-knob {
-  position: absolute;
   top: 4px;
   bottom: 4px;
-  left: var(--l, 4px);
-  right: var(--r, 4px);
   border-radius: 9px;
   background: var(--ux-surface);
   box-shadow: 0 4px 12px -6px var(--ux-shadow-strong), 0 0 0 1px var(--ux-line);
-  pointer-events: none;
-}
-
-.u047-seg.go-r .u047-knob {
-  transition: right 0.3s var(--ux-ease), left 0.5s var(--ux-spring) 0.07s;
-}
-
-.u047-seg.go-l .u047-knob {
-  transition: left 0.3s var(--ux-ease), right 0.5s var(--ux-spring) 0.07s;
 }
 
 .u047-opt {
@@ -186,27 +206,61 @@
   font-size: 12.5px;
   font-weight: 550;
   color: var(--ux-ink-3);
+  color: color-mix(in srgb, var(--ux-ink) calc(var(--p, 0) * 100%), var(--ux-ink-3));
   white-space: nowrap;
-  transition: color 0.3s, transform 0.3s var(--ux-spring);
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .u047-opt:hover {
+  .u047-opt:not([aria-checked='true']):hover {
     color: var(--ux-ink-2);
   }
 }
 
-.u047-opt:active {
-  transform: scale(0.94);
-}
-
 .u047-opt[aria-checked='true'] {
-  color: var(--ux-ink);
   font-weight: 650;
 }
 
 .u047-opt:focus-visible {
   outline: 2px solid var(--ux-accent);
+  outline-offset: 1px;
+  box-shadow: none;
+}
+
+/* ==================== Settings Theme Liquid Segmented Control ==================== */
+.theme-liquid-seg {
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--bg-canvas);
+  box-shadow: inset 0 0 0 1px var(--border-hairline);
+}
+
+.theme-liquid-thumb {
+  top: 4px;
+  bottom: 4px;
+  border-radius: 9px;
+  background: var(--bg-elevated);
+  box-shadow: 0 4px 12px -6px var(--ux-shadow-strong), 0 0 0 1px var(--border-hairline);
+}
+
+[data-theme='dark'] .theme-liquid-thumb {
+  box-shadow: 0 4px 12px -6px rgba(0, 0, 0, 0.7), 0 0 0 1px var(--border-strong);
+}
+
+.theme-liquid-seg .segmented-btn {
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-secondary);
+  color: color-mix(in srgb, var(--text-primary) calc(var(--p, 0) * 100%), var(--text-secondary));
+}
+
+.theme-liquid-seg .segmented-btn.active {
+  background: transparent;
+  box-shadow: none;
+  font-weight: 600;
+}
+
+.theme-liquid-seg .segmented-btn:focus-visible {
+  outline: 2px solid var(--accent-bg);
   outline-offset: 1px;
   box-shadow: none;
 }

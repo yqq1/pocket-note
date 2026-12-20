@@ -1,6 +1,7 @@
 // Lucian UX/UI Prompt #039 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#039
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import { useCallback } from 'react';
 import { EXPENSE_CATEGORIES, type ExpenseCategory } from '@pocket-note/shared';
+import { useLiquidPillScrub } from '../../hooks/useLiquidPillScrub';
 
 interface SlidingCategoryPillsProps {
   value: ExpenseCategory;
@@ -17,43 +18,31 @@ export function SlidingCategoryPills({
   compact = false,
   ariaLabel = '支出分类',
 }: SlidingCategoryPillsProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const pillRef = useRef<HTMLSpanElement>(null);
-  const btnRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const hasMeasuredRef = useRef(false);
-
-  const movePill = useCallback(
-    (animate: boolean) => {
-      const idx = EXPENSE_CATEGORIES.findIndex((c) => c.id === value);
-      const target = btnRefs.current[idx >= 0 ? idx : 0];
-      const pill = pillRef.current;
-      if (!target || !pill) return;
-
-      if (!animate) pill.style.transition = 'none';
-      pill.style.setProperty('--x', `${target.offsetLeft}px`);
-      pill.style.setProperty('--w', `${target.offsetWidth}px`);
-      if (!animate) {
-        void pill.offsetWidth;
-        pill.style.transition = '';
-      }
-    },
-    [value],
+  const activeIndex = Math.max(
+    0,
+    EXPENSE_CATEGORIES.findIndex((c) => c.id === value),
   );
 
-  useLayoutEffect(() => {
-    movePill(hasMeasuredRef.current);
-    hasMeasuredRef.current = true;
-  }, [movePill]);
+  const handleSelectIndex = useCallback(
+    (index: number) => {
+      const cat = EXPENSE_CATEGORIES[index];
+      if (cat && cat.id !== value) {
+        onChange(cat.id);
+      }
+    },
+    [onChange, value],
+  );
 
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => movePill(false));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [movePill]);
+  const { containerRef, thumbRef, getItemRef, focusItem, containerHandlers } =
+    useLiquidPillScrub({
+      count: EXPENSE_CATEGORIES.length,
+      activeIndex,
+      disabled,
+      onSelect: handleSelectIndex,
+    });
 
   const handleKeyDown = (index: number, e: React.KeyboardEvent) => {
+    if (disabled) return;
     const delta =
       e.key === 'ArrowRight' || e.key === 'ArrowDown'
         ? 1
@@ -67,35 +56,38 @@ export function SlidingCategoryPills({
     const nextCat = EXPENSE_CATEGORIES[nextIdx];
     if (!nextCat) return;
     onChange(nextCat.id);
-    btnRefs.current[nextIdx]?.focus();
+    focusItem(nextIdx);
   };
 
   return (
     <div
       ref={containerRef}
-      className={`ux u039-tabs ${compact ? 'compact' : ''}`}
+      className={`ux u039-tabs liquid-pill-track ${compact ? 'compact' : ''}`}
       role="radiogroup"
       aria-label={ariaLabel}
+      {...containerHandlers}
     >
-      <span ref={pillRef} className="u039-pill" aria-hidden="true" />
+      <span
+        ref={thumbRef}
+        className="u039-pill liquid-pill-thumb"
+        aria-hidden="true"
+      />
       {EXPENSE_CATEGORIES.map((item, i) => {
         const checked = value === item.id;
         return (
           <button
             key={item.id}
-            ref={(el) => {
-              btnRefs.current[i] = el;
-            }}
+            ref={getItemRef(i)}
             type="button"
             role="radio"
             aria-checked={checked}
             tabIndex={checked ? 0 : -1}
-            className="u039-tab"
+            className="u039-tab liquid-pill-opt"
             disabled={disabled}
-            onClick={() => onChange(item.id)}
+            onClick={() => handleSelectIndex(i)}
             onKeyDown={(e) => handleKeyDown(i, e)}
           >
-            {item.label}
+            <span className="liquid-pill-label">{item.label}</span>
           </button>
         );
       })}

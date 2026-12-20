@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Download,
   Loader2,
@@ -17,6 +17,8 @@ import {
   type ExpenseExportRange,
 } from '@pocket-note/shared';
 import type { AppUpdateState } from '../hooks/useAppUpdate';
+import { useLiquidPillScrub, type PillSelectOrigin } from '../hooks/useLiquidPillScrub';
+import type { ThemeRevealOrigin } from '../hooks/useTheme';
 import type { ApiClient } from '../lib/api-client';
 import { writeClipboardText } from '../lib/clipboard';
 import type { ThemeMode } from '../lib/storage';
@@ -36,6 +38,89 @@ const EXPORT_RANGE_OPTIONS: ReadonlyArray<{
   { value: 'all', label: '全部' },
 ];
 
+const THEME_OPTIONS: ReadonlyArray<{ value: ThemeMode; label: string }> = [
+  { value: 'system', label: '跟随系统' },
+  { value: 'light', label: '浅色' },
+  { value: 'dark', label: '深色' },
+];
+
+function ThemeSegmentedControl({
+  value,
+  onChange,
+}: {
+  value: ThemeMode;
+  onChange: (mode: ThemeMode, origin?: ThemeRevealOrigin) => void;
+}) {
+  const activeIndex = Math.max(
+    0,
+    THEME_OPTIONS.findIndex((o) => o.value === value),
+  );
+
+  const handleSelectIndex = useCallback(
+    (index: number, origin?: PillSelectOrigin) => {
+      const opt = THEME_OPTIONS[index];
+      if (opt) onChange(opt.value, origin);
+    },
+    [onChange],
+  );
+
+  const scrub = useLiquidPillScrub({
+    count: THEME_OPTIONS.length,
+    activeIndex,
+    onSelect: handleSelectIndex,
+  });
+
+  const handleKeyDown = (index: number, e: React.KeyboardEvent) => {
+    const delta =
+      e.key === 'ArrowRight' || e.key === 'ArrowDown'
+        ? 1
+        : e.key === 'ArrowLeft' || e.key === 'ArrowUp'
+          ? -1
+          : 0;
+    if (!delta) return;
+    e.preventDefault();
+    const nextIdx = (index + delta + THEME_OPTIONS.length) % THEME_OPTIONS.length;
+    const opt = THEME_OPTIONS[nextIdx];
+    if (!opt) return;
+    onChange(opt.value, scrub.getItemCenter(nextIdx));
+    scrub.focusItem(nextIdx);
+  };
+
+  return (
+    <div
+      ref={scrub.containerRef}
+      className="ux segmented-control theme-liquid-seg liquid-pill-track"
+      role="radiogroup"
+      aria-label="外观主题"
+      {...scrub.containerHandlers}
+    >
+      <span
+        ref={scrub.thumbRef}
+        className="theme-liquid-thumb liquid-pill-thumb"
+        aria-hidden="true"
+      />
+      {THEME_OPTIONS.map((opt, i) => {
+        const checked = value === opt.value;
+        return (
+          <button
+            key={opt.value}
+            ref={scrub.getItemRef(i)}
+            type="button"
+            role="radio"
+            aria-checked={checked}
+            tabIndex={checked ? 0 : -1}
+            className={`segmented-btn liquid-pill-opt ${checked ? 'active' : ''}`}
+            onClick={(event) => onChange(opt.value, event)}
+            onKeyDown={(e) => handleKeyDown(i, e)}
+          >
+            <span className="liquid-pill-label">{opt.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 interface SettingsModalProps {
   open: boolean;
   theme: ThemeMode;
@@ -48,7 +133,7 @@ interface SettingsModalProps {
   api: ApiClient;
   cachedExpenses: Expense[];
   appUpdate?: AppUpdateState;
-  onChangeTheme: (mode: ThemeMode, event: React.MouseEvent<HTMLButtonElement>) => void;
+  onChangeTheme: (mode: ThemeMode, origin?: ThemeRevealOrigin) => void;
   onChangeServer: () => void;
   onLogout: () => void;
   onClose: () => void;
@@ -255,24 +340,7 @@ export function SettingsModal({
 
         <div className="settings-group">
           <span className="field-label">外观主题</span>
-          <div className="segmented-control">
-            {(
-              [
-                ['system', '跟随系统'],
-                ['light', '浅色'],
-                ['dark', '深色'],
-              ] as const
-            ).map(([val, label]) => (
-              <button
-                key={val}
-                type="button"
-                className={`segmented-btn ${theme === val ? 'active' : ''}`}
-                onClick={(event) => onChangeTheme(val, event)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <ThemeSegmentedControl value={theme} onChange={onChangeTheme} />
         </div>
 
         <div className="settings-group">

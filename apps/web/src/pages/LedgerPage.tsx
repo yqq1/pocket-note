@@ -329,7 +329,7 @@ export function LedgerPage({
           </div>
 
           <div className="ledger-quick-row">
-            <div className="ledger-quick-note-wrap">
+            <label className="ledger-quick-note-wrap">
               <PenLine size={14} className="ledger-quick-note-icon" aria-hidden="true" />
               <input
                 type="text"
@@ -340,7 +340,7 @@ export function LedgerPage({
                 disabled={isOffline}
                 onChange={(e) => setQuickNote(e.target.value)}
               />
-            </div>
+            </label>
             <button
               type="submit"
               className="btn-primary ledger-quick-submit"

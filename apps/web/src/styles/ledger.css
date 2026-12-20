@@ -115,6 +115,12 @@
   padding: 14px 16px;
 }
 
+.desktop-page .ledger-quick-form:focus-within {
+  transform: none;
+  border-color: var(--border-hairline);
+  box-shadow: var(--shadow-card);
+}
+
 .ledger-quick-row {
   display: flex;
   align-items: center;
@@ -165,11 +171,19 @@
   gap: 8px;
   height: 38px;
   padding: 0 11px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-hairline);
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
   background: var(--bg-surface);
+  box-shadow: inset 0 1px 2px rgba(28, 27, 24, 0.04);
+  cursor: text;
   transition: border-color var(--duration-fast) ease,
-    box-shadow var(--duration-fast) ease;
+    box-shadow var(--duration-fast) ease,
+    background-color var(--duration-fast) ease;
+}
+
+[data-theme='dark'] .ledger-quick-note-wrap {
+  background: var(--bg-canvas);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.24);
 }
 
 .ledger-quick-note-wrap:focus-within {
@@ -177,9 +191,14 @@
   box-shadow: 0 0 0 2px var(--accent-soft);
 }
 
+.ledger-quick-note-wrap:focus-within .ledger-quick-note-icon {
+  color: var(--accent-text);
+}
+
 .ledger-quick-note-icon {
   color: var(--text-muted);
   flex-shrink: 0;
+  transition: color var(--duration-fast) ease;
 }
 
 .ledger-quick-note {
@@ -248,17 +267,10 @@
   justify-content: space-between;
   gap: 10px;
   min-height: 54px;
-  padding: 8px 12px;
+  padding: 8px 12px 8px 10px;
   border-radius: 14px;
   background: var(--bg-surface);
   border: 1px solid var(--border-hairline);
-  transition: border-color var(--duration-fast) ease,
-    box-shadow var(--duration-fast) ease;
-}
-
-.expense-keypad-panel.is-note-focused .expense-sheet-display {
-  border-color: var(--accent-border);
-  box-shadow: 0 0 0 2px var(--accent-soft);
 }
 
 .expense-note-slot {
@@ -266,13 +278,43 @@
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 36px;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  box-shadow: inset 0 1px 2px rgba(28, 27, 24, 0.04);
+  cursor: text;
+  transition: border-color var(--duration-fast) ease,
+    box-shadow var(--duration-fast) ease,
+    background-color var(--duration-fast) ease;
+}
+
+[data-theme='dark'] .expense-note-slot {
+  background: var(--bg-canvas);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
+}
+
+.expense-note-slot:not(.is-readonly):focus-within {
+  border-color: var(--accent-border);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.expense-note-slot:not(.is-readonly):focus-within .expense-note-icon {
+  color: var(--accent-text);
+}
+
+.expense-note-slot.is-readonly {
+  cursor: default;
+  border-color: var(--border-hairline);
+  box-shadow: none;
 }
 
 .expense-note-icon {
   color: var(--text-muted);
   flex-shrink: 0;
+  transition: color var(--duration-fast) ease;
 }
 
 .expense-sheet-note-input {
@@ -286,6 +328,11 @@
   line-height: 1.4;
   outline: none;
   padding: 4px 0;
+  cursor: text;
+}
+
+.expense-note-slot.is-readonly .expense-sheet-note-input {
+  cursor: default;
 }
 
 .expense-sheet-note-input:focus,

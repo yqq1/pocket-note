@@ -1,5 +1,22 @@
 # 拾笺修改记录
 
+## 2026-12-20 · 三处液态跟手滑块与独立内凹备注槽（本地）
+
+- **统一液态跟手滑块引擎（`pill-motion.ts`、`useLiquidPillScrub.ts`、`lucian.css`）**：
+  - 新增纯 TS 物理计算与通用 Hook（1:1 跟手中点追踪、中段拉伸 `0.32·p·(1-p)`、拖曳阈值 `6px`、快拨 `2.2` 项/秒、临界阻尼 `ω=24` 零过冲落位、按 `--p` 实时插值文字与缩放、`offsetLeft/offsetWidth` + `ResizeObserver` 抗父级缩放测量、拖后 `260ms` 防误点、`prefers-reduced-motion` 瞬时落位），同时覆盖：
+    - `SlidingCategoryPills.tsx`（`餐饮 / 美妆 / 娱乐 / 其他`，保留 `#039` MIT 许可与键盘方向键）；
+    - `SettingsModal.tsx`（外观主题 `跟随系统 / 浅色 / 深色`，提取子组件 `ThemeSegmentedControl` 置于 `<AnimatedOverlay>` 内以根治 Portal 延迟一帧导致滑块塌缩，保留 500ms ViewTransition 圆形扩散源点）；
+    - `PeriodRangeControl.tsx`（`本月 / 上月 / 近 3 月 / 全部`，保留 `#047` MIT 许可与滚动计数预览）。
+  - `useTheme.ts` 扩展 `ThemeRevealOrigin` 支持 `{ x, y }` 坐标源点。
+  - 深色模式下加强 `.theme-liquid-seg` / `.theme-liquid-thumb` 边框与浮起对比度。
+- **方案 B 独立内凹备注槽（`ExpenseFormModal.tsx`、`LedgerPage.tsx`、`ledger.css`）**：
+  - 移动端记账弹窗与桌面端快捷记账条的备注区统一改为整块可点的 `<label>` 内凹微槽，保持零 `placeholder`、保留离线只读态区分（`is-readonly`），为收起键盘图标补齐 `stopPropagation()`。
+  - `:focus-within` 严格限定在备注槽自身，并通过 `.desktop-page .ledger-quick-form:focus-within` 覆盖 `.composer-card` 默认规则，消除桌面快捷记账外层卡片双层聚焦框。
+- **验证**：
+  - 修复两处视觉缺陷前：新增 [pill-motion.test.mjs](apps/web/tests/pill-motion.test.mjs) 5/5、`expense-keypad.test.mjs` 5/5、`undo-delete.test.mjs` 4/4、`break-games.test.mjs` 10/10（前端单测共 24/24），服务端 8 套 22 项测试全部通过。
+  - 修复两处视觉缺陷后（`ThemeSegmentedControl` Portal 挂载时机 + 桌面外层聚焦框覆盖）：前端 `tsc --noEmit` 与 `build-web.mjs` 通过（本地 OTA `0.1.0-20261220111932`，172.6 KB，9 个文件）；隔离无头 Edge 复测 390×844 / 1280×800（浅/暗色、`prefers-reduced-motion`）**11/11 断言全过、零运行时报错**（含弹窗初开即测 `--pill-w: 112`、分类 35% 拉伸回弹与 60% 切换不穿透底部分页、主题拖拽切暗、导出范围切 `近 3 月` 汇总 `¥227.50`、桌面备注聚焦外框不变）。视觉审查子 Agent 复核 3 张重拍截图（浅/暗设置弹窗、桌面浅色记账页）全部 **PASS**，无新增问题。
+- **未提交、未上线**：线上仍运行 `4cf5256`（`0.1.0-20261220105143`）；Android 真机触摸跟手帧率与点击备注槽拉起软键盘顶起仍待验收。
+
 ## 2026-12-20 · 记账计算器键盘、手机跟手胶囊与设置无滚动条生产发布
 
 - 从 `4cf5256` 重新正式构建前端（含 OTA）与服务端并发布至 `/opt/pocket-note`（网页与 Android 热更新版本 `0.1.0-20261220105143`）。仅重建 `pocket-note` 容器（新镜像 `sha256:b938ed3f36e77c508f6320af5b768388a15a21211c19ac74bd1160271f944c56`），完整保留 `.env`、`data/`、`shared/`、`package.json`、`docker-compose.yml` 与 `Dockerfile`。
