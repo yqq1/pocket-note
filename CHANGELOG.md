@@ -1,5 +1,13 @@
 # 拾笺修改记录
 
+## 2026-12-20 · 记账、AI 账单导出与 Lucian 前端升级生产发布
+
+- 从 `2fb1c44` 重新正式构建 `shared`、`web`（含 OTA）与 `server` 并发布全栈产物至 `/opt/pocket-note`（网页与 Android 热更新版本 `0.1.0-20261220094253`）。仅重建 `pocket-note` 容器，完整保留 `.env`、`data/`、`docker-compose.yml` 与 `Dockerfile`。
+- 核验通过：容器 `healthy`，容器内及公网 HTTPS 3080 健康接口均返回 200（`ok: true`），HTTP 3080 返回 301 重定向；SQLite 已自动创建 `expenses` 表且保留 `app_stats`、`memos`、`checklists`；未登录访问 `/api/expenses`、`/api/expenses/export`、`/api/app-update/latest` 均返回 401，直链 `/ota/web-bundle.zip` 返回 404；9 个公网 HTTPS 文件与 11 个容器内文件（含 OTA）全部与本地构建 SHA-256 逐字节一致。
+- OTA 包 `171,314` 字节，SHA-256 为 `206810e79c3b9c3f60da6e853fcde087068bee564919edd35aeacf0fa08adc18`。
+- 回滚备份：旧镜像 `pocket-note-pocket-note:before-2fb1c44`（`sha256:b4e8b61b3874613de6455343cbf0cec1b8ef608b1bcac089b777d08b2eeecd0e`），一致性数据库快照与旧版 `shared/dist/public` 位于 `/opt/pocket-note-release-2fb1c44/before/`（含 `app.db` 72 KB）。
+- 未推送或合并 GitHub `main`；Android 真机更新、原生剪贴板、系统返回键、安装版 Windows PWA 与读屏仍待验收。
+
 ## 2026-12-20 · 前端体验优化与 Lucian 组件升级（本地）
 
 - 按 `oil-ux`、`oil-ui-pro` 与 `lucian-uxui` 方案落地 F1–F5、C1–C5 及 6 个 Lucian 组件（MIT 许可证，零新 npm 依赖，统一映射拾笺 `tokens.css` 变量并适配 `prefers-reduced-motion`）：
