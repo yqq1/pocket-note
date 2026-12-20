@@ -1,5 +1,13 @@
 # 拾笺修改记录
 
+## 2026-12-20 · 三处液态跟手滑块与独立内凹备注槽生产发布
+
+- 从 `09e6453` 重新正式构建前端与 Android 热更新包（版本 `0.1.0-20261220112532`）并发布至 `/opt/pocket-note/public`。本轮未修改 `shared/` 与 `server/`，Docker 构建复用原有依赖与后端产物缓存，仅重建 `pocket-note` 容器（新镜像 `sha256:5fd9234de70dcd1f83f5decbe568fda31e2812cddfe23250124a1dc8dff4fce0`），完整保留 `.env`、`data/`、`shared/`、`dist/`、`docker-compose.yml` 与 `Dockerfile`。
+- 核验通过：容器 `healthy`，容器内 `/api/health` 与公网 HTTPS 3080 `/api/health` 均返回 200（`ok: true`），HTTP 3080 返回 301；未登录访问 `/api/expenses`、`/api/expenses/export`、`/api/app-update/latest` 均返回 401，直链 `/ota/web-bundle.zip` 返回 404；公网 9 个静态文件与容器内 11 个前端/OTA 文件均与本地构建 SHA-256 逐字节一致，且 `ota/bundle-manifest.json` 的 `commit` 为 `09e6453`。
+- OTA 包 `176,747` 字节，SHA-256 为 `4a977a14f701e90d2276bf3a14caa8fdf97acda0fd176cb61491a579ce9871cb`。
+- 回滚备份：旧镜像 `pocket-note-pocket-note:before-09e6453`（`sha256:b938ed3f36e77c508f6320af5b768388a15a21211c19ac74bd1160271f944c56`），旧版 `public` 备份位于 `/opt/pocket-note-release-09e6453/public.before`。
+- 未推送或合并 GitHub `main`；Android 真机热更新、三处液态滑块触摸跟手帧率与点击备注槽拉起软键盘顶起、安装版 Windows PWA 与实际读屏仍待验收。
+
 ## 2026-12-20 · 三处液态跟手滑块与独立内凹备注槽（本地）
 
 - **统一液态跟手滑块引擎（`pill-motion.ts`、`useLiquidPillScrub.ts`、`lucian.css`）**：
