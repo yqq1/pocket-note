@@ -9,6 +9,7 @@ import {
   getMonthDateBounds,
   HEADER_DEVICE_ID,
   monthSchema,
+  resolveExportDateBounds,
   SOFT_DELETE_GRACE_MS,
   spentDateSchema,
   updateExpenseSchema,
@@ -164,7 +165,11 @@ export function createExpenseRoutes(
       );
     }
 
-    const items = listActiveExpenses(deps.db);
+    const { dateFrom, dateTo } = resolveExportDateBounds(
+      parsedRange.data,
+      parsedToday.data,
+    );
+    const items = listActiveExpenses(deps.db, dateFrom, dateTo);
     const payload = buildExpenseExportPayload(
       items,
       parsedRange.data,

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import {
   ChevronLeft,
   ChevronRight,
+  PenLine,
   Pencil,
   Settings,
   Trash2,
@@ -9,7 +10,6 @@ import {
 import {
   formatCentsDisplay,
   formatLocalDate,
-  formatLocalMonth,
   getExpenseCategoryLabel,
   MAX_EXPENSE_NOTE_LENGTH,
   type CreateExpenseInput,
@@ -23,7 +23,7 @@ import {
 import { LedgerEmptyState } from '../components/lucian/LedgerEmptyState';
 import { RollingAmount } from '../components/lucian/RollingAmount';
 import { SlidingCategoryPills } from '../components/lucian/SlidingCategoryPills';
-import { groupExpensesByDay } from '../hooks/useExpenses';
+import { groupExpensesByDay, isTempExpenseId } from '../hooks/useExpenses';
 import { prefersReducedMotion } from '../hooks/useReducedMotion';
 import {
   readLastExpenseCategorySync,
@@ -66,6 +66,8 @@ function formatDayHeading(spentDate: string, today: string): string {
 
 interface LedgerPageProps {
   mobile: boolean;
+  selectedMonth: string;
+  onSelectMonth: (next: string) => void;
   expenses: Expense[];
   loading: boolean;
   isOffline: boolean;
@@ -79,6 +81,8 @@ interface LedgerPageProps {
 
 export function LedgerPage({
   mobile,
+  selectedMonth,
+  onSelectMonth,
   expenses,
   loading,
   isOffline,
@@ -89,9 +93,9 @@ export function LedgerPage({
   onEditExpense,
   onDeleteExpense,
 }: LedgerPageProps) {
-  const today = formatLocalDate();
-  const currentMonth = formatLocalMonth();
-  const [selectedMonth, setSelectedMonth] = useState(currentMonth);
+  const [today, setToday] = useState(() => formatLocalDate());
+  const prevTodayRef = useRef(today);
+  const currentMonth = today.slice(0, 7);
 
   // Desktop inline quick-add state (remembers last chosen category)
   const [quickAmount, setQuickAmount] = useState('');
@@ -99,13 +103,30 @@ export function LedgerPage({
     readLastExpenseCategorySync(),
   );
   const [quickNote, setQuickNote] = useState('');
-  const [quickDate, setQuickDate] = useState(today);
   const [quickError, setQuickError] = useState<string | null>(null);
   const [quickShakeKey, setQuickShakeKey] = useState(0);
   const [quickSubmitting, setQuickSubmitting] = useState(false);
   const [exitingIds, setExitingIds] = useState<Set<string>>(() => new Set());
   const exitTimersRef = useRef<Map<string, number>>(new Map());
   const quickAmountRef = useRef<HTMLInputElement>(null);
+
+  // Keep today fresh when PWA resumes past midnight
+  useEffect(() => {
+    const syncToday = () => {
+      if (document.visibilityState !== 'visible') return;
+      const nextToday = formatLocalDate();
+      if (nextToday !== prevTodayRef.current) {
+        prevTodayRef.current = nextToday;
+        setToday(nextToday);
+      }
+    };
+    document.addEventListener('visibilitychange', syncToday);
+    window.addEventListener('focus', syncToday);
+    return () => {
+      document.removeEventListener('visibilitychange', syncToday);
+      window.removeEventListener('focus', syncToday);
+    };
+  }, []);
 
   useEffect(() => {
     const timers = exitTimersRef.current;
@@ -131,7 +152,7 @@ export function LedgerPage({
 
   const triggerRowDelete = useCallback(
     (item: Expense) => {
-      if (isOffline) return;
+      if (isOffline || isTempExpenseId(item.id)) return;
       if (prefersReducedMotion()) {
         void onDeleteExpense(item);
         return;
@@ -176,11 +197,7 @@ export function LedgerPage({
       quickAmountRef.current?.focus();
       return;
     }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(quickDate)) {
-      setQuickError('请选择有效的消费日期');
-      return;
-    }
-
+    const spentDate = formatLocalDate();
     setQuickSubmitting(true);
     setQuickError(null);
     try {
@@ -188,14 +205,14 @@ export function LedgerPage({
         amountCents,
         category: quickCategory,
         note: quickNote.replace(/[\r\n]+/g, ' ').trim(),
-        spentDate: quickDate,
+        spentDate,
       });
       writeLastExpenseCategorySync(quickCategory);
       setQuickAmount('');
       setQuickNote('');
-      const targetMonth = quickDate.slice(0, 7);
+      const targetMonth = spentDate.slice(0, 7);
       if (targetMonth !== selectedMonth) {
-        setSelectedMonth(targetMonth);
+        onSelectMonth(targetMonth);
       }
       quickAmountRef.current?.focus();
     } catch (err) {
@@ -231,7 +248,7 @@ export function LedgerPage({
               type="button"
               className="icon-btn ledger-month-btn"
               aria-label="上个月"
-              onClick={() => setSelectedMonth((m) => shiftMonth(m, -1))}
+              onClick={() => onSelectMonth(shiftMonth(selectedMonth, -1))}
             >
               <ChevronLeft size={18} />
             </button>
@@ -243,7 +260,7 @@ export function LedgerPage({
               className="icon-btn ledger-month-btn"
               disabled={!canGoNextMonth}
               aria-label={canGoNextMonth ? '下个月' : '已到本月'}
-              onClick={() => setSelectedMonth((m) => shiftMonth(m, 1))}
+              onClick={() => onSelectMonth(shiftMonth(selectedMonth, 1))}
             >
               <ChevronRight size={18} />
             </button>
@@ -251,7 +268,7 @@ export function LedgerPage({
               <button
                 type="button"
                 className="ledger-today-chip"
-                onClick={() => setSelectedMonth(currentMonth)}
+                onClick={() => onSelectMonth(currentMonth)}
               >
                 本月
               </button>
@@ -312,24 +329,18 @@ export function LedgerPage({
           </div>
 
           <div className="ledger-quick-row">
-            <input
-              type="text"
-              className="expense-text-input ledger-quick-note"
-              maxLength={MAX_EXPENSE_NOTE_LENGTH}
-              placeholder="一句话记下买了什么，如午饭牛肉面、地铁车费"
-              aria-label="支出简介"
-              value={quickNote}
-              disabled={isOffline}
-              onChange={(e) => setQuickNote(e.target.value)}
-            />
-            <input
-              type="date"
-              className="expense-date-input ledger-quick-date tabular"
-              aria-label="消费日期"
-              value={quickDate}
-              disabled={isOffline}
-              onChange={(e) => setQuickDate(e.target.value)}
-            />
+            <div className="ledger-quick-note-wrap">
+              <PenLine size={14} className="ledger-quick-note-icon" aria-hidden="true" />
+              <input
+                type="text"
+                className="ledger-quick-note"
+                maxLength={MAX_EXPENSE_NOTE_LENGTH}
+                aria-label="支出简介"
+                value={quickNote}
+                disabled={isOffline}
+                onChange={(e) => setQuickNote(e.target.value)}
+              />
+            </div>
             <button
               type="submit"
               className="btn-primary ledger-quick-submit"
@@ -358,7 +369,7 @@ export function LedgerPage({
             isCurrentMonth={isCurrentMonth}
             isOffline={isOffline}
             onAddFirst={handleAddFirst}
-            onBackToCurrentMonth={() => setSelectedMonth(currentMonth)}
+            onBackToCurrentMonth={() => onSelectMonth(currentMonth)}
           />
         ) : (
           <div className="ledger-days" aria-label="每日的花费">
@@ -377,18 +388,20 @@ export function LedgerPage({
                   {group.items.map((item) => {
                     const label = getExpenseCategoryLabel(item.category);
                     const isGone = exitingIds.has(item.id);
+                    const isPendingSave = isTempExpenseId(item.id);
                     return (
                       <li
                         key={item.id}
                         className={`ledger-row-wrap u470-row ${isGone ? 'is-gone' : ''}`}
                       >
                         <div>
-                          <div className="ledger-row">
+                          <div className="ledger-row" aria-busy={isPendingSave || undefined}>
                             <button
                               type="button"
                               className="ledger-row-main"
+                              disabled={isPendingSave}
                               onClick={() => onEditExpense(item)}
-                              aria-label={`${label} ${item.note || ''} ¥${formatCentsDisplay(item.amountCents)}，点击编辑`}
+                              aria-label={`${label} ${item.note || ''} ¥${formatCentsDisplay(item.amountCents)}${isPendingSave ? '，正在保存' : isOffline ? '，查看详情' : '，点击编辑'}`}
                             >
                               <span className={`ledger-cat-tag cat-${item.category}`}>
                                 {label}
@@ -406,7 +419,7 @@ export function LedgerPage({
                                 type="button"
                                 className="icon-btn"
                                 aria-label="编辑支出"
-                                disabled={isOffline}
+                                disabled={isOffline || isPendingSave}
                                 onClick={() => onEditExpense(item)}
                               >
                                 <Pencil size={15} />
@@ -415,7 +428,7 @@ export function LedgerPage({
                                 type="button"
                                 className="icon-btn danger u470-del-icon"
                                 aria-label="删除支出"
-                                disabled={isOffline}
+                                disabled={isOffline || isPendingSave}
                                 onClick={() => triggerRowDelete(item)}
                               >
                                 <Trash2 size={15} />

@@ -8,6 +8,7 @@ import {
 import { ApiClient, ApiError } from '../lib/api-client';
 import { compressImageBeforeUpload } from '../lib/image-compress';
 import { readCachedMemos, writeCachedMemos } from '../lib/storage';
+import { createDeleteUndoCoordinator } from '../lib/undo-delete';
 
 const STATUS_WEIGHT: Record<MemoStatus, number> = {
   pinned: 0,
@@ -72,8 +73,7 @@ export function useMemos({
   // Track only locally created/restored keys that should play enter micro-animation
   const enteringKeysRef = useRef(new Map<string, 'create' | 'restore'>());
   // Coordinate delete vs rapid undo on the server
-  const inFlightDeletesRef = useRef<Map<string, Promise<void>>>(new Map());
-  const cancelledDeleteIdsRef = useRef<Set<string>>(new Set());
+  const deleteCoordinatorRef = useRef(createDeleteUndoCoordinator());
 
   const getStableKey = useCallback((id: string) => {
     return stableKeyMapRef.current.get(id) ?? id;
@@ -249,7 +249,6 @@ export function useMemos({
 
   const deleteMemo = useCallback(
     async (memo: Memo) => {
-      cancelledDeleteIdsRef.current.delete(memo.id);
       setMemos((prev) => prev.filter((m) => m.id !== memo.id));
 
       if (undoTimerRef.current !== null) {
@@ -261,32 +260,31 @@ export function useMemos({
         undoTimerRef.current = null;
       }, UNDO_TOAST_MS);
 
-      const deletePromise = (async () => {
-        try {
-          await api.deleteMemo(memo.id);
-          setMemos((prev) => {
-            void writeCachedMemos(prev);
-            return prev;
-          });
-          onOnline();
-        } catch (err) {
-          if (!cancelledDeleteIdsRef.current.has(memo.id)) {
+      await deleteCoordinatorRef.current.runDelete(
+        memo.id,
+        async () => {
+          try {
+            await api.deleteMemo(memo.id);
             setMemos((prev) => {
-              if (prev.some((m) => m.id === memo.id)) return prev;
-              return sortMemos([memo, ...prev]);
+              void writeCachedMemos(prev);
+              return prev;
             });
+            onOnline();
+          } catch (err) {
+            // Only dismiss toast if it still belongs to the failed item
+            setPendingUndo((cur) => (cur?.memo.id === memo.id ? null : cur));
+            if (err instanceof ApiError && err.isNetworkError) onOffline();
+            setError(err instanceof Error ? err.message : '删除失败');
+            throw err;
           }
-          // Only dismiss toast if it still belongs to the failed item
-          setPendingUndo((cur) => (cur?.memo.id === memo.id ? null : cur));
-          if (err instanceof ApiError && err.isNetworkError) onOffline();
-          setError(err instanceof Error ? err.message : '删除失败');
-        } finally {
-          inFlightDeletesRef.current.delete(memo.id);
-        }
-      })();
-
-      inFlightDeletesRef.current.set(memo.id, deletePromise);
-      await deletePromise;
+        },
+        () => {
+          setMemos((prev) => {
+            if (prev.some((m) => m.id === memo.id)) return prev;
+            return sortMemos([memo, ...prev]);
+          });
+        },
+      );
     },
     [api, onOnline, onOffline],
   );
@@ -294,7 +292,6 @@ export function useMemos({
   const undoDelete = useCallback(async () => {
     if (!pendingUndo) return;
     const target = pendingUndo.memo;
-    cancelledDeleteIdsRef.current.add(target.id);
     if (undoTimerRef.current !== null) {
       window.clearTimeout(undoTimerRef.current);
       undoTimerRef.current = null;
@@ -302,19 +299,31 @@ export function useMemos({
     setPendingUndo(null);
 
     try {
-      const pendingDelete = inFlightDeletesRef.current.get(target.id);
-      if (pendingDelete) {
-        await pendingDelete;
+      const result = await deleteCoordinatorRef.current.runUndo(
+        target.id,
+        () => api.restoreMemo(target.id),
+        () => {
+          enteringKeysRef.current.set(getStableKey(target.id), 'restore');
+          setMemos((prev) => {
+            if (prev.some((m) => m.id === target.id)) return prev;
+            const next = sortMemos([target, ...prev]);
+            void writeCachedMemos(next);
+            return next;
+          });
+          setError(null);
+        },
+      );
+      if (result.mode === 'remote') {
+        const restored = result.item;
+        enteringKeysRef.current.set(getStableKey(restored.id), 'restore');
+        setMemos((prev) => {
+          const without = prev.filter((m) => m.id !== restored.id);
+          const next = sortMemos([restored, ...without]);
+          void writeCachedMemos(next);
+          return next;
+        });
+        onOnline();
       }
-      const restored = await api.restoreMemo(target.id);
-      enteringKeysRef.current.set(getStableKey(restored.id), 'restore');
-      setMemos((prev) => {
-        const without = prev.filter((m) => m.id !== restored.id);
-        const next = sortMemos([restored, ...without]);
-        void writeCachedMemos(next);
-        return next;
-      });
-      onOnline();
     } catch (err) {
       setError(err instanceof Error ? err.message : '撤销失败');
     }

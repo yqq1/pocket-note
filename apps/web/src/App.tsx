@@ -14,7 +14,11 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
-import type { CreateExpenseInput, Expense } from '@pocket-note/shared';
+import {
+  formatLocalMonth,
+  type CreateExpenseInput,
+  type Expense,
+} from '@pocket-note/shared';
 import { ExpenseFormModal } from './components/ExpenseFormModal';
 import { ImageLightbox, type ImagePreview } from './components/ImageLightbox';
 import { ServerSetupModal } from './components/ServerSetupModal';
@@ -58,6 +62,7 @@ export function App() {
   const [mobileAddItemOpen, setMobileAddItemOpen] = useState(false);
   const [expenseModalOpen, setExpenseModalOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
+  const [ledgerMonth, setLedgerMonth] = useState(() => formatLocalMonth());
   const [lastUndoSource, setLastUndoSource] = useState<'memo' | 'expense' | null>(null);
   const [previewImage, setPreviewImage] = useState<ImagePreview | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -292,11 +297,10 @@ export function App() {
     input: CreateExpenseInput,
     editingId: string | null,
   ) => {
-    if (editingId) {
-      await expensesState.updateExpense(editingId, input);
-    } else {
-      await expensesState.createExpense(input);
-    }
+    const saved = editingId
+      ? await expensesState.updateExpense(editingId, input)
+      : await expensesState.createExpense(input);
+    setLedgerMonth(saved.spentDate.slice(0, 7));
   };
   const ThemeIcon =
     theme === 'light' ? Sun : theme === 'dark' ? Moon : SunMoon;
@@ -512,6 +516,8 @@ export function App() {
             >
               <LedgerPage
                 mobile={isMobile}
+                selectedMonth={ledgerMonth}
+                onSelectMonth={setLedgerMonth}
                 expenses={expensesState.expenses}
                 loading={expensesState.loading}
                 isOffline={auth.isOffline}
@@ -557,6 +563,7 @@ export function App() {
             aria-label="页面切换"
             aria-hidden={inMobileChecklistDetail || inBreakGame}
           >
+            <span className="pager-nav-pill" aria-hidden="true" />
             {TABS.map((tab, i) => {
               const Icon = TAB_ICONS[i]!;
               const isActive = activeTab === tab;
@@ -567,14 +574,14 @@ export function App() {
                   className={`pager-dot-hit pager-nav-btn ${isActive ? 'active' : ''}`}
                   aria-label={`切换到${TAB_LABELS[i]}`}
                   aria-current={isActive ? 'page' : undefined}
+                  title={TAB_LABELS[i]}
                   tabIndex={inMobileChecklistDetail || inBreakGame ? -1 : 0}
                   onClick={() => {
                     setActiveTab(tab);
                     setMobileDetailOpen(false);
                   }}
                 >
-                  <Icon size={17} strokeWidth={isActive ? 2.1 : 1.75} aria-hidden="true" />
-                  <span className="pager-nav-label">{TAB_LABELS[i]}</span>
+                  <Icon size={18} strokeWidth={1.9} aria-hidden="true" />
                 </button>
               );
             })}

@@ -1697,12 +1697,16 @@ textarea::placeholder {
   max-height: min(88vh, 800px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--border-strong) transparent;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   opacity: 0;
   transform: translate3d(0, 8px, 0) scale(0.985);
   transition: opacity 220ms var(--ease-enter),
     transform 220ms var(--ease-enter);
+}
+
+.modal-panel::-webkit-scrollbar {
+  display: none;
 }
 
 .modal-panel:focus,
@@ -2062,14 +2066,17 @@ textarea::placeholder {
   }
 
   .mobile-pager-dots {
-    --hit: 40px;
+    --pad: 4px;
+    --slot: 42px;
+    --gap: 2px;
+    --step: calc(var(--slot) + var(--gap));
     --tail: 0;
     --head: 0;
     position: relative;
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    padding: 4px;
+    gap: var(--gap);
+    padding: var(--pad);
     border-radius: var(--radius-full);
     background: rgba(250, 249, 246, 0.9);
     backdrop-filter: blur(12px);
@@ -2106,46 +2113,53 @@ textarea::placeholder {
     }
   }
 
+  /* Lucian #039 elastic sliding pill bound directly to live pager drag/settle progress */
+  .pager-nav-pill {
+    position: absolute;
+    top: var(--pad);
+    bottom: var(--pad);
+    left: var(--pad);
+    width: calc(var(--slot) + (var(--head) - var(--tail)) * var(--step));
+    border-radius: var(--radius-full);
+    background: var(--accent-soft);
+    box-shadow: inset 0 0 0 1px var(--accent-border),
+      0 4px 12px -8px rgba(15, 118, 110, 0.32);
+    transform: translate3d(calc(var(--tail) * var(--step)), 0, 0);
+    pointer-events: none;
+    will-change: transform, width;
+  }
+
   .pager-dot-hit.pager-nav-btn {
-    min-width: 40px;
+    --p: 0;
+    position: relative;
+    z-index: 1;
+    flex: none;
+    width: var(--slot);
     height: 40px;
-    padding: 0 10px;
-    gap: 0;
+    padding: 0;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     border-radius: var(--radius-full);
     color: var(--text-muted);
+    color: color-mix(in srgb, var(--accent-text) calc(var(--p) * 100%), var(--text-muted));
     background: transparent;
-    font-size: 12.5px;
-    font-weight: 600;
-    white-space: nowrap;
     -webkit-tap-highlight-color: transparent;
-    transition: background-color 220ms var(--ease-enter),
-      color 180ms var(--ease-feedback),
-      padding 260ms var(--ease-enter),
-      gap 260ms var(--ease-enter);
   }
 
   .pager-dot-hit.pager-nav-btn.active {
-    background: var(--accent-soft);
     color: var(--accent-text);
-    padding: 0 12px;
-    gap: 5px;
-    box-shadow: inset 0 0 0 1px var(--accent-border);
+    color: color-mix(in srgb, var(--accent-text) calc(var(--p) * 100%), var(--text-muted));
   }
 
-  .pager-nav-label {
-    display: inline-block;
-    max-width: 0;
-    opacity: 0;
-    overflow: hidden;
-    transition: max-width 260ms var(--ease-enter), opacity 180ms ease;
+  .pager-dot-hit.pager-nav-btn svg {
+    display: block;
+    transform: scale(calc(0.94 + 0.1 * var(--p)));
+    will-change: transform;
   }
 
-  .pager-dot-hit.pager-nav-btn.active .pager-nav-label {
-    max-width: 54px;
-    opacity: 1;
+  .pager-dot-hit.pager-nav-btn:active svg {
+    transform: scale(0.88);
   }
 
   .mobile-fab-motion {
@@ -2630,7 +2644,9 @@ body.is-sorting-drag {
   .icon-btn:active:not(:disabled),
   .checklist-summary-item:active,
   .mobile-fab-btn:active:not(:disabled),
-  .check-toggle-btn:active .check-box {
+  .check-toggle-btn:active .check-box,
+  .pager-dot-hit.pager-nav-btn svg,
+  .pager-dot-hit.pager-nav-btn:active svg {
     scale: none;
     transform: none;
   }

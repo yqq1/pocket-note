@@ -12,7 +12,7 @@
 
 ## 「歇一会」回归
 
-只在 `apps/web/` 修改生产代码，不动 `apps/web-next/` 草稿。改游戏时运行 `rtk node --test apps/web/tests/break-games.test.mjs`，核对桌面侧栏、手机三档分页、游戏内手势、减少动态效果和本机进度恢复。
+只在 `apps/web/` 修改生产代码，不动 `apps/web-next/` 草稿。改游戏时运行 `rtk node --test apps/web/tests/break-games.test.mjs`，核对桌面侧栏、手机四档分页、游戏内手势、减少动态效果和本机进度恢复。
 
 ## 连接服务器
 

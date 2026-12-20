@@ -1,3 +1,4 @@
+// Lucian UX/UI Prompt #039 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#039
 import { prefersReducedMotion } from '../hooks/useReducedMotion';
 
 // The flex track has viewport width; overflowing children are each one viewport wide.
@@ -7,6 +8,8 @@ export function createPagerMotion(track: HTMLElement, dots: HTMLElement, index: 
   let frame = 0;
 
   const bar = dots.parentElement;
+  const navButtons = Array.from(dots.querySelectorAll<HTMLElement>('.pager-nav-btn'));
+
   const paint = (next: number, dragging = false) => {
     position = next;
     track.style.transform = `translate3d(${-100 * next}%, 0, 0)`;
@@ -17,8 +20,18 @@ export function createPagerMotion(track: HTMLElement, dots: HTMLElement, index: 
     }
     const start = Math.min(pageCount - 2, Math.floor(bounded));
     const phase = bounded - start;
-    dots.style.setProperty('--tail', String(start + Math.max(0, 1.45 * phase - 0.45)));
-    dots.style.setProperty('--head', String(start + Math.min(1, 1.45 * phase)));
+    // Proportional 1:1 midpoint tracking with gentle mid-swipe liquid stretch (Lucian #039 feel):
+    // neither edge reaches the next tab until the page itself completes the transition.
+    const stretch = 0.32 * phase * (1 - phase);
+    const tail = start + phase - stretch;
+    const head = start + phase + stretch;
+    dots.style.setProperty('--tail', String(tail));
+    dots.style.setProperty('--head', String(head));
+
+    for (let i = 0; i < navButtons.length; i++) {
+      const proximity = Math.max(0, 1 - Math.abs(bounded - i));
+      navButtons[i]!.style.setProperty('--p', proximity.toFixed(4));
+    }
   };
 
   const stop = () => {

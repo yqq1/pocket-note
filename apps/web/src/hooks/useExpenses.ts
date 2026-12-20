@@ -8,6 +8,11 @@ import {
 } from '@pocket-note/shared';
 import { ApiClient, ApiError } from '../lib/api-client';
 import { readCachedExpenses, writeCachedExpenses } from '../lib/storage';
+import { createDeleteUndoCoordinator } from '../lib/undo-delete';
+
+export function isTempExpenseId(id: string): boolean {
+  return id.startsWith('temp-exp-');
+}
 
 function sortExpenses(list: Expense[]): Expense[] {
   return [...list].sort((a, b) => {
@@ -78,8 +83,9 @@ export function useExpenses({
     null,
   );
   const undoTimerRef = useRef<number | null>(null);
-  const inFlightDeletesRef = useRef<Map<string, Promise<void>>>(new Map());
-  const cancelledDeleteIdsRef = useRef<Set<string>>(new Set());
+  const expensesRef = useRef<Expense[]>(expenses);
+  expensesRef.current = expenses;
+  const deleteCoordinatorRef = useRef(createDeleteUndoCoordinator());
 
   const fetchExpenses = useCallback(async () => {
     if (!enabled) return;
@@ -166,10 +172,13 @@ export function useExpenses({
 
   const updateExpense = useCallback(
     async (id: string, input: UpdateExpenseInput): Promise<Expense> => {
-      let snapshot: Expense | undefined;
-      setExpenses((prev) => {
-        snapshot = prev.find((e) => e.id === id);
-        if (!snapshot) return prev;
+      if (isTempExpenseId(id)) {
+        const msg = '正在保存中，请稍后再编辑';
+        setError(msg);
+        throw new Error(msg);
+      }
+      const snapshot = expensesRef.current.find((e) => e.id === id);
+      if (snapshot) {
         const optimistic: Expense = {
           ...snapshot,
           ...input,
@@ -179,8 +188,10 @@ export function useExpenses({
               : snapshot.note,
           updatedAt: Date.now(),
         };
-        return sortExpenses(prev.map((e) => (e.id === id ? optimistic : e)));
-      });
+        setExpenses((prev) =>
+          sortExpenses(prev.map((e) => (e.id === id ? optimistic : e))),
+        );
+      }
       setError(null);
 
       try {
@@ -196,9 +207,8 @@ export function useExpenses({
         return updated;
       } catch (err) {
         if (snapshot) {
-          const rollback = snapshot;
           setExpenses((prev) =>
-            sortExpenses(prev.map((e) => (e.id === id ? rollback : e))),
+            sortExpenses(prev.map((e) => (e.id === id ? snapshot : e))),
           );
         }
         if (err instanceof ApiError && err.isNetworkError) onOffline();
@@ -212,7 +222,10 @@ export function useExpenses({
 
   const deleteExpense = useCallback(
     async (expense: Expense) => {
-      cancelledDeleteIdsRef.current.delete(expense.id);
+      if (isTempExpenseId(expense.id)) {
+        setError('正在保存中，请稍后再删除');
+        return;
+      }
       setExpenses((prev) => prev.filter((e) => e.id !== expense.id));
 
       if (undoTimerRef.current !== null) {
@@ -229,33 +242,32 @@ export function useExpenses({
         undoTimerRef.current = null;
       }, UNDO_TOAST_MS);
 
-      const deletePromise = (async () => {
-        try {
-          await api.deleteExpense(expense.id);
-          setExpenses((prev) => {
-            void writeCachedExpenses(prev);
-            return prev;
-          });
-          onOnline();
-        } catch (err) {
-          if (!cancelledDeleteIdsRef.current.has(expense.id)) {
+      await deleteCoordinatorRef.current.runDelete(
+        expense.id,
+        async () => {
+          try {
+            await api.deleteExpense(expense.id);
             setExpenses((prev) => {
-              if (prev.some((e) => e.id === expense.id)) return prev;
-              return sortExpenses([expense, ...prev]);
+              void writeCachedExpenses(prev);
+              return prev;
             });
+            onOnline();
+          } catch (err) {
+            setPendingUndo((cur) =>
+              cur?.expense.id === expense.id ? null : cur,
+            );
+            if (err instanceof ApiError && err.isNetworkError) onOffline();
+            setError(err instanceof Error ? err.message : '删除支出失败');
+            throw err;
           }
-          setPendingUndo((cur) =>
-            cur?.expense.id === expense.id ? null : cur,
-          );
-          if (err instanceof ApiError && err.isNetworkError) onOffline();
-          setError(err instanceof Error ? err.message : '删除支出失败');
-        } finally {
-          inFlightDeletesRef.current.delete(expense.id);
-        }
-      })();
-
-      inFlightDeletesRef.current.set(expense.id, deletePromise);
-      await deletePromise;
+        },
+        () => {
+          setExpenses((prev) => {
+            if (prev.some((e) => e.id === expense.id)) return prev;
+            return sortExpenses([expense, ...prev]);
+          });
+        },
+      );
     },
     [api, onOnline, onOffline],
   );
@@ -263,7 +275,6 @@ export function useExpenses({
   const undoDelete = useCallback(async () => {
     if (!pendingUndo) return;
     const target = pendingUndo.expense;
-    cancelledDeleteIdsRef.current.add(target.id);
     if (undoTimerRef.current !== null) {
       window.clearTimeout(undoTimerRef.current);
       undoTimerRef.current = null;
@@ -271,18 +282,29 @@ export function useExpenses({
     setPendingUndo(null);
 
     try {
-      const pendingDelete = inFlightDeletesRef.current.get(target.id);
-      if (pendingDelete) {
-        await pendingDelete;
+      const result = await deleteCoordinatorRef.current.runUndo(
+        target.id,
+        () => api.restoreExpense(target.id),
+        () => {
+          setExpenses((prev) => {
+            if (prev.some((e) => e.id === target.id)) return prev;
+            const next = sortExpenses([target, ...prev]);
+            void writeCachedExpenses(next);
+            return next;
+          });
+          setError(null);
+        },
+      );
+      if (result.mode === 'remote') {
+        const restored = result.item;
+        setExpenses((prev) => {
+          const without = prev.filter((e) => e.id !== restored.id);
+          const next = sortExpenses([restored, ...without]);
+          void writeCachedExpenses(next);
+          return next;
+        });
+        onOnline();
       }
-      const restored = await api.restoreExpense(target.id);
-      setExpenses((prev) => {
-        const without = prev.filter((e) => e.id !== restored.id);
-        const next = sortExpenses([restored, ...without]);
-        void writeCachedExpenses(next);
-        return next;
-      });
-      onOnline();
     } catch (err) {
       setError(err instanceof Error ? err.message : '撤销失败');
     }
