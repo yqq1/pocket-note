@@ -472,7 +472,7 @@ export function App() {
             <span className="pager-ink" aria-hidden="true" />
           </nav>
 
-          <div className="mobile-fab-roll" inert={activeTab === 'break'}>
+          <div className="mobile-fab-motion" inert={activeTab === 'break'}>
             <button
               type="button"
               className="mobile-fab-btn"

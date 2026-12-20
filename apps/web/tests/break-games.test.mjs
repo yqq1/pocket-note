@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { solveMine } from '../src/lib/mine-solver.ts';
 import {
   OPERATORS, combine, nearbyMines, newMineGame, restartMine, newSudoku, newTwentyFour,
   playMine, playSudoku, playTwentyFour, sudokuSolutionCount, sudokuWon, twentyFourWon,
@@ -13,6 +14,7 @@ test('mines: every possible first tap and its neighbors are safe', () => {
       assert.equal(next.mines.length, game.total);
       assert(next.open.includes(i));
       assert.equal(nearbyMines(next, i), 0);
+      assert.equal(solveMine(game.size, next.mines, i, level <= 3 ? 1 : level <= 6 ? 2 : 3).status, 'solved');
     }
   }
 });
@@ -22,7 +24,7 @@ test('mines: flags, loss, win, and terminal actions', () => {
   const flagged = playMine(start, 1, true);
   assert.deepEqual(flagged.flags, [1]);
   assert.equal(playMine(flagged, 1), flagged);
-  let next = playMine(playMine(flagged, 1, true), 0);
+  let next = playMine({ ...playMine(flagged, 1, true), mines: [8,19,7] }, 0);
   const lost = playMine(next, next.mines[0]);
   assert.equal(lost.status, 'lost');
   assert.equal(playMine(lost, 2), lost);
@@ -38,7 +40,9 @@ test('mines: progression and fresh layouts after the cap', () => {
       const { size, total } = newMineGame(i + 1);
       assert.deepEqual([size, total], spec);
     });
-  assert.notDeepEqual(playMine(newMineGame(10), 0).mines, playMine(newMineGame(11), 0).mines);
+  const game = playMine(newMineGame(10), 0);
+  const next = restartMine({ ...game, status: 'won' });
+  assert.notDeepEqual(new Set(game.mines), new Set(playMine(next, 0).mines));
 });
 
 test('mines: retry changes mine positions even with the same first tap and seed', (t) => {
@@ -58,7 +62,8 @@ test('mines: retry changes mine positions even with the same first tap and seed'
 });
 
 test('mines: resume a legacy ninth board, retry, then win at the new cap', () => {
-  const old = playMine(playMine({ ...newMineGame(6), level: 9 }, 63, true), 0);
+  const old = playMine(playMine({ ...newMineGame(6), level: 9,
+    mines: [4,6,10,16,17,19,25,28,30,32,35,40,58] }, 63, true), 0);
   let game = JSON.parse(JSON.stringify(old));
   assert.deepEqual(restartMine(game), { ...newMineGame(6), level: 9, previousMines: old.mines });
   game = playMine(game, 63, true);
@@ -69,8 +74,29 @@ test('mines: resume a legacy ninth board, retry, then win at the new cap', () =>
       if (!game.mines.includes(i)) game = playMine(game, i);
     }
     assert.equal(game.status, 'won');
-    assert.deepEqual(restartMine(game), newMineGame(level + 1));
-    game = playMine(restartMine(game), 0);
+    const next = restartMine(game);
+    assert.deepEqual(next, level === 9 ? newMineGame(10) : { ...newMineGame(11), previousMines: game.mines });
+    game = playMine(next, 0);
+  }
+});
+
+test('old boards stay fixed, preflags are not evidence, legacy retries use actual dimensions', () => {
+  const old = { ...newMineGame(2), mines:[10,4,15,11], flags:[4], open:[18] };
+  const resumed = playMine(JSON.parse(JSON.stringify(old)),0);
+  assert.deepEqual(resumed.mines,old.mines);
+  assert.deepEqual(resumed.flags,old.flags);
+  assert.equal(playMine(resumed,15).status,'lost');
+  let game = { ...newMineGame(6), level:9 };
+  for (let n=0;n<6;n++) {
+    const flagged = playMine(game,1,true);
+    assert.equal(flagged.mines,null);
+    const next = playMine(flagged,0);
+    assert.deepEqual(next.flags,[1]);
+    assert(!next.open.includes(1) && !next.mines.includes(1));
+    assert.equal(next.mines.length,13);
+    assert.equal(solveMine(8,next.mines,0,3).status,'solved');
+    assert.notDeepEqual(new Set(next.mines),new Set(game.previousMines));
+    game = restartMine(next);
   }
 });
 

@@ -1,3 +1,7 @@
+import { mineLevels } from './mine-candidates.ts';
+import { generateMine } from './mine-generator.ts';
+import { neighbors } from './mine-solver.ts';
+
 export const GAME_IDS = ['mines', 'twentyFour', 'sudoku'] as const;
 export type GameId = typeof GAME_IDS[number];
 
@@ -26,49 +30,23 @@ export type MineState = {
   status: 'playing' | 'won' | 'lost';
 };
 
-const mineLevels = [
-  [5, 3], [5, 4], [6, 6], [7, 8], [8, 10], [8, 13],
-  [10, 20], [12, 30], [14, 42], [16, 56],
-] as const;
-
 export function newMineGame(level = 1): MineState {
   const [size, total] = mineLevels[Math.min(level, mineLevels.length) - 1]!;
   return { level, size, total, mines: null, open: [], flags: [], status: 'playing' };
 }
 
 export function restartMine(state: MineState): MineState {
-  if (state.status === 'won') return newMineGame(state.level + 1);
+  if (state.status === 'won') {
+    const next = newMineGame(state.level + 1);
+    if (state.total === next.total && state.mines) next.previousMines = state.mines;
+    return next;
+  }
   return { ...state, previousMines: state.mines ?? state.previousMines,
     mines: null, open: [], flags: [], status: 'playing' };
 }
 
-function neighbors(size: number, index: number) {
-  const row = Math.floor(index / size);
-  const column = index % size;
-  const result: number[] = [];
-  for (let r = Math.max(0, row - 1); r <= Math.min(size - 1, row + 1); r++) {
-    for (let c = Math.max(0, column - 1); c <= Math.min(size - 1, column + 1); c++) {
-      if (r !== row || c !== column) result.push(r * size + c);
-    }
-  }
-  return result;
-}
-
 export function nearbyMines(state: MineState, cell: number) {
   return neighbors(state.size, cell).filter((i) => state.mines?.includes(i)).length;
-}
-
-function placeMines(state: MineState, cell: number) {
-  const safe = [cell, ...neighbors(state.size, cell)];
-  const previous = state.previousMines;
-  const seed = state.level * 977 + cell + (previous ? Math.floor(Math.random() * 2 ** 32) : 0);
-  const candidates = shuffled(range(state.size ** 2).filter((i) => !safe.includes(i)), seed);
-  const mines = candidates.slice(0, state.total);
-  // A different shuffle can still pick the same set, especially on small boards.
-  if (previous && mines.every((i) => previous.includes(i))) {
-    mines[0] = candidates[state.total]!;
-  }
-  return mines;
 }
 
 export function playMine(state: MineState, cell: number, flag = false): MineState {
@@ -80,7 +58,7 @@ export function playMine(state: MineState, cell: number, flag = false): MineStat
       ? state.flags.filter((i) => i !== cell) : [...state.flags, cell] };
   }
   if (state.flags.includes(cell)) return state;
-  const mines = state.mines ?? placeMines(state, cell);
+  const mines = state.mines ?? generateMine(state, cell).mines;
   const next = { ...state, mines, previousMines: undefined };
   if (mines.includes(cell)) return { ...next, status: 'lost' };
 

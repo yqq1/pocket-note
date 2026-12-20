@@ -6,11 +6,15 @@ export function createPagerMotion(track: HTMLElement, dots: HTMLElement, index: 
   let destination: number | null = null;
   let frame = 0;
 
-  const paint = (next: number) => {
+  const bar = dots.parentElement;
+  const paint = (next: number, dragging = false) => {
     position = next;
     track.style.transform = `translate3d(${-100 * next}%, 0, 0)`;
     const bounded = Math.min(pageCount - 1, Math.max(0, next));
-    dots.parentElement?.style.setProperty('--fab-roll', String(Math.max(0, bounded - 1)));
+    if (dragging && bar) {
+      bar.dataset.dragging = 'true';
+      bar.style.setProperty('--fab-progress', String(Math.max(0, bounded - 1)));
+    }
     const start = Math.min(pageCount - 2, Math.floor(bounded));
     const phase = bounded - start;
     dots.style.setProperty('--tail', String(start + Math.max(0, 1.45 * phase - 0.45)));
@@ -24,6 +28,7 @@ export function createPagerMotion(track: HTMLElement, dots: HTMLElement, index: 
   };
 
   const settle = (target: number, velocity = 0) => {
+    if (bar) delete bar.dataset.dragging;
     if (destination === target) return;
     stop();
     const distance = target - position;
@@ -52,5 +57,5 @@ export function createPagerMotion(track: HTMLElement, dots: HTMLElement, index: 
   };
 
   paint(index);
-  return { paint, stop, settle };
+  return { paint: (next: number) => paint(next, true), stop, settle };
 }

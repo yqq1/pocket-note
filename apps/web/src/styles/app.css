@@ -2081,11 +2081,13 @@ textarea::placeholder {
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .mobile-pager-dots[data-tab='break'] {
+    .mobile-pager-dots[data-tab='break'],
+    .mobile-fab-motion {
       transition: transform 320ms cubic-bezier(.25, 1.18, .4, 1), opacity 200ms ease-out;
     }
 
-    .mobile-pager-dots[data-tab='break'].hidden {
+    .mobile-pager-dots[data-tab='break'].hidden,
+    .mobile-fab-motion[inert] {
       transform: translateY(calc(100% + var(--fab-bottom)));
       transition: transform 240ms cubic-bezier(.4, 0, .75, 1), opacity 240ms ease-in;
     }
@@ -2142,10 +2144,16 @@ textarea::placeholder {
       scaleX(calc(1 + 4.2 * (var(--head) - var(--tail))));
   }
 
-  .mobile-fab-roll {
+  .mobile-fab-motion {
     display: flex;
-    --travel: calc(var(--fab-size) + var(--fab-gap) + env(safe-area-inset-right, 0px) + 26px);
-    transform: translateX(calc(var(--travel) * var(--fab-roll, 0))) rotate(calc(210deg * var(--fab-roll, 0)));
+  }
+
+  .mobile-fab-motion[inert] { opacity: 0; }
+
+  .mobile-floating-bar[data-dragging] .mobile-fab-motion {
+    transition: none;
+    transform: translateY(calc((100% + var(--fab-bottom)) * var(--fab-progress)));
+    opacity: calc(1 - var(--fab-progress));
   }
 
   .mobile-fab-btn {
