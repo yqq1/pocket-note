@@ -1,5 +1,36 @@
 # 拾笺修改记录
 
+## 2026-12-20 · 记账计算器键盘、手机跟手胶囊与设置无滚动条生产发布
+
+- 从 `4cf5256` 重新正式构建前端（含 OTA）与服务端并发布至 `/opt/pocket-note`（网页与 Android 热更新版本 `0.1.0-20261220105143`）。仅重建 `pocket-note` 容器（新镜像 `sha256:b938ed3f36e77c508f6320af5b768388a15a21211c19ac74bd1160271f944c56`），完整保留 `.env`、`data/`、`shared/`、`package.json`、`docker-compose.yml` 与 `Dockerfile`。
+- 核验通过：容器 `healthy`，容器内 `/api/health` 与公网 HTTPS 3080 `/api/health` 均返回 200（`ok: true`），HTTP 3080 返回 301；未登录访问 `/api/expenses`、`/api/expenses/export`、`/api/app-update/latest` 均返回 401，直链 `/ota/web-bundle.zip` 返回 404；公网 9 个静态文件、容器内 11 个前端/OTA 文件及 `/app/dist/routes/expenses.js`（`e1a500b0f059681d611d511d9ef96e7818db6258d711ce4073911d77ed8f1095`）均与本地构建 SHA-256 逐字节一致。
+- OTA 包 `174,455` 字节，SHA-256 为 `95ef9cba694ec9ce7839fd34564f9c128f80c9f92c7d6312611ab555955800f5`。
+- 回滚备份：旧镜像 `pocket-note-pocket-note:before-4cf5256`（`sha256:cdf9b03bb368f39fc794f127e78a2b76fd0cad97e8988bb8c26a6c315f3a6c41`），旧版 `public`、`dist` 与数据库一致性快照（84 KB）位于 `/opt/pocket-note-release-4cf5256/before/`。
+- 未推送或合并 GitHub `main`；Android 真机更新、原生软键盘顶起与触摸跟手帧率、安装版 Windows PWA 与读屏仍待验收。
+
+## 2026-12-20 · 记账计算器键盘、手机跟手胶囊与设置无滚动条（本地）
+
+- **自定义记账数字键盘与软键盘按需拉起（`ExpenseFormModal.tsx`、`expense-keypad.ts`、`ledger.css`、`lucian.css`）**：
+  - 打开 `+`（及编辑已有支出）改为内置 4×4 记账数字键盘（`1–9`、`0`、`.`、退格 `⌫`、2×2 四则运算块 `+ - × ÷`、左下角「再记」/编辑态「删除」、右下角智能主按钮「取消 / = / 完成（保存）」），接入 Lucian `#480` 按压回弹与 `#035` 变更位上翻动效；桌面端在未聚焦简介时也支持实体键盘数字与运算符直录。
+  - 打开面板不再自动聚焦任何文本输入框，避免手机自动弹出系统键盘；仅在点击简介区时拉起系统键盘，同时内置数字键盘平滑折叠收起，按回车、点金额区或切回键盘图标后无缝恢复。
+- **表单精简（`ExpenseFormModal.tsx`、`LedgerPage.tsx`）**：全端去除简介输入框提示词（`placeholder` 留空，保留极简笔形图标提示可点区域），移除手动日期选择器（新增默认当天，编辑已有支出保留原日期）。
+- **手机左下角固定宽跟手图标胶囊（`App.tsx`、`pager-motion.ts`、`app.css`）**：
+  - 改为 4 枚等宽纯图标槽位（总宽恒定 `184px`，切换任意页不再突然变大）；底部青绿高亮胶囊与图标着色/微缩放（借鉴 Lucian `#039`）直接绑定 `pager-motion.ts` 实时滑动进度（1:1 中点追踪 + 轻度中段弹性拉伸），半途未过阈值松手时停在半途并平滑弹回原位，适配 `prefers-reduced-motion`。
+- **弹窗隐藏滚动条（`app.css`、`ledger.css`）**：`.modal-panel` 与 `.settings-export-fallback` 统一设置 `scrollbar-width: none` 及 `::-webkit-scrollbar { display: none; }`，保留纵向滚动能力同时消除设置页可见滚动条。
+- **验证**：新增 [expense-keypad.test.mjs](apps/web/tests/expense-keypad.test.mjs) 5/5、`undo-delete.test.mjs` 4/4、`break-games.test.mjs` 10/10 全部通过；前端 `tsc --noEmit`、前端正式构建、服务端 8 套 22 项测试全部通过；隔离无头 Edge 模拟 390×844 / 390×667 / 1280×800（暗色与浅色）实测 8 组断言全过且零运行时报错（四页宽度恒定 `184px`、中途拖动跟手不提前跳转并取消回弹、无自动聚焦输入、算式 `12+8.5=20.5` 与「再记」、简介聚焦折叠键盘与回车复原、设置弹窗 `scrollHeight 855 > clientHeight 585` 且 `scrollbarWidth: none`、桌面无日期框与横向溢出），并复核实拍截图修复了屏幕阅读器标题外露问题。
+- **未提交、未上线**：线上仍运行 `2fb1c44`（`0.1.0-20261220094253`）；Android 真机软键盘顶起、真机触摸跟手帧率与安装版 PWA 仍待验收。
+
+## 2026-12-20 · 快速撤销竞态与记账边界修复（本地）
+
+- **同源缺陷根治（`useExpenses.ts` + `useMemos.ts`）**：抽出共享协调器 [undo-delete.ts](apps/web/src/lib/undo-delete.ts)，`inFlight` 改为记录 `Promise<boolean>`。在删除请求尚未返回时点击「撤销」，若删除本身失败，直接本地恢复记录而不再调用 `restore*`（消除 404 与本地丢条目）。
+- **乐观 ID 与并发快照（`useExpenses.ts` + `LedgerPage.tsx`）**：新增 `isTempExpenseId()` 禁掉保存中 `temp-exp-` 行的编辑/删除入口并给出明确提示；`updateExpense` 改用 `expensesRef.current` 读取快照，避免依赖 React 并发模式下的 updater 同步赋值。
+- **跨月保存联动与跨午夜刷新（`App.tsx` + `LedgerPage.tsx`）**：`selectedMonth` 提升到 `App.tsx`，手机 `+` 新增或编辑改日期后自动切换到目标月份；`today` 改为随 `visibilitychange`/`focus` 更新，PWA 挂后台跨午夜后 `quickDate` 若未被手动改动会自动推进至当天。
+- **离线只读详情（`ExpenseFormModal.tsx`）**：离线点开已有支出时切换为「支出详情」（`readOnly` 文本框、禁用日期选择器、隐藏保存/删除按钮，保留「关闭」）。
+- **导出索引下推（`apps/server/src/routes/expenses.ts`）**：`GET /api/expenses/export` 先调用 `resolveExportDateBounds` 再传入 SQLite 查询；`EXPLAIN QUERY PLAN` 实测命中 `SEARCH expenses USING INDEX idx_expenses_active_date (deleted_at=? AND spent_date>? AND spent_date<?)`。
+- **规范同步（`AGENTS.md`）**：第 15 行「手机三档分页」更新为「手机四档分页」。
+- **验证**：新增 [undo-delete.test.mjs](apps/web/tests/undo-delete.test.mjs) 4/4 通过（已做故障注入验证：模拟旧分支时准确复现 `Error: 404 not deleted`），`break-games.test.mjs` 10/10 通过，服务端 22/22 通过，前后端类型检查与全仓构建通过（本地 OTA `0.1.0-20261220095632`，167.7 KB）。
+- **未提交、未上线**：线上仍运行 `2fb1c44`（`0.1.0-20261220094253`）；本轮未做新的浏览器 UI 手测（待真机或合并上线前补测离线详情与跨月联动）。
+
 ## 2026-12-20 · 记账、AI 账单导出与 Lucian 前端升级生产发布
 
 - 从 `2fb1c44` 重新正式构建 `shared`、`web`（含 OTA）与 `server` 并发布全栈产物至 `/opt/pocket-note`（网页与 Android 热更新版本 `0.1.0-20261220094253`）。仅重建 `pocket-note` 容器，完整保留 `.env`、`data/`、`docker-compose.yml` 与 `Dockerfile`。
