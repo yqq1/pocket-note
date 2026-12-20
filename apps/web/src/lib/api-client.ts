@@ -9,11 +9,16 @@ import {
   type ChecklistItem,
   type CreateChecklistInput,
   type CreateChecklistItemInput,
+  type CreateExpenseInput,
   type CreateMemoInput,
+  type Expense,
+  type ExpenseExportPayload,
+  type ExpenseExportRange,
   type Memo,
   type SyncTicketResponse,
   type UpdateChecklistInput,
   type UpdateChecklistItemInput,
+  type UpdateExpenseInput,
   type UpdateMemoInput,
   type UploadedImageResponse,
 } from '@pocket-note/shared';
@@ -342,5 +347,58 @@ export class ApiClient {
 
   getStats(): Promise<AppStats> {
     return this.request<AppStats>('/api/stats', { cache: 'no-store' });
+  }
+
+  async listExpenses(params?: {
+    month?: string;
+    from?: string;
+    to?: string;
+  }): Promise<Expense[]> {
+    const qs = new URLSearchParams();
+    if (params?.month) qs.set('month', params.month);
+    if (params?.from) qs.set('from', params.from);
+    if (params?.to) qs.set('to', params.to);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    const res = await this.request<{ items: Expense[] }>(`/api/expenses${suffix}`);
+    return res.items;
+  }
+
+  async createExpense(input: CreateExpenseInput): Promise<Expense> {
+    const res = await this.request<{ item: Expense }>('/api/expenses', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+    return res.item;
+  }
+
+  async updateExpense(id: string, input: UpdateExpenseInput): Promise<Expense> {
+    const res = await this.request<{ item: Expense }>(`/api/expenses/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    });
+    return res.item;
+  }
+
+  deleteExpense(id: string): Promise<{ ok: boolean; id: string; deletedAt: number }> {
+    return this.request(`/api/expenses/${id}`, { method: 'DELETE' });
+  }
+
+  async restoreExpense(id: string): Promise<Expense> {
+    const res = await this.request<{ item: Expense }>(
+      `/api/expenses/${id}/restore`,
+      { method: 'POST' },
+    );
+    return res.item;
+  }
+
+  exportExpenses(
+    range: ExpenseExportRange,
+    today: string,
+  ): Promise<ExpenseExportPayload> {
+    const qs = new URLSearchParams({ range, today, format: 'json' });
+    return this.request<ExpenseExportPayload>(
+      `/api/expenses/export?${qs.toString()}`,
+      { cache: 'no-store' },
+    );
   }
 }

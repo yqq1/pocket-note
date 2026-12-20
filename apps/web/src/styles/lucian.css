@@ -1,0 +1,671 @@
+/* Lucian UX/UI Prompt theme tokens mapping · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/ */
+:root,
+[data-theme='light'] {
+  --ux-page: var(--bg-canvas);
+  --ux-surface: var(--bg-elevated);
+  --ux-surface-2: var(--bg-surface);
+  --ux-surface-3: var(--bg-hover);
+  --ux-ink: var(--text-primary);
+  --ux-ink-2: var(--text-secondary);
+  --ux-ink-3: var(--text-muted);
+  --ux-line: var(--border-hairline);
+  --ux-line-2: var(--border-strong);
+  --ux-accent: var(--accent-bg);
+  --ux-accent-2: var(--accent-text);
+  --ux-accent-soft: var(--accent-soft);
+  --ux-accent-ink: var(--accent-fg);
+  --ux-mint: var(--accent-text);
+  --ux-warn: #d97706;
+  --ux-danger: var(--danger-text);
+  --ux-shadow: rgba(28, 27, 24, 0.12);
+  --ux-shadow-strong: rgba(28, 27, 24, 0.24);
+  --ux-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ux-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+}
+
+[data-theme='dark'] {
+  --ux-warn: #fbbf24;
+  --ux-shadow: rgba(0, 0, 0, 0.45);
+  --ux-shadow-strong: rgba(0, 0, 0, 0.68);
+}
+
+.ux,
+.ux *,
+.ux *::before,
+.ux *::after {
+  box-sizing: border-box;
+}
+
+.ux {
+  font-family: inherit;
+  color: var(--ux-ink);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ux [hidden] {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ux,
+  .ux *,
+  .ux *::before,
+  .ux *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ==================== #039 Sliding pill tabs (category picker) ==================== */
+/* Lucian UX/UI Prompt #039 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#039 */
+.u039-tabs {
+  position: relative;
+  display: flex;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--ux-surface-2);
+  box-shadow: inset 0 0 0 1px var(--ux-line);
+}
+
+.u039-tabs.compact {
+  display: inline-flex;
+  padding: 3px;
+}
+
+.u039-pill {
+  position: absolute;
+  left: 0;
+  top: 4px;
+  bottom: 4px;
+  width: var(--w, 0px);
+  border-radius: 999px;
+  background: var(--ux-accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent-border), 0 4px 10px -8px var(--ux-shadow-strong);
+  transform: translateX(var(--x, 4px));
+  transition: transform 0.5s var(--ux-spring), width 0.5s var(--ux-spring);
+  pointer-events: none;
+}
+
+.u039-tabs.compact .u039-pill {
+  top: 3px;
+  bottom: 3px;
+}
+
+.u039-tab {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  border: 0;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: none;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--ux-ink-2);
+  white-space: nowrap;
+  transition: color 0.35s var(--ux-ease);
+}
+
+.u039-tabs.compact .u039-tab {
+  height: 32px;
+  padding: 0 12px;
+}
+
+.u039-tab[aria-checked='true'] {
+  color: var(--ux-accent-2);
+  font-weight: 650;
+}
+
+.u039-tab:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .u039-tab:not([aria-checked='true']):not(:disabled):hover {
+    color: var(--ux-ink);
+  }
+}
+
+.u039-tab:focus-visible {
+  outline: 2px solid var(--ux-accent);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+@media (max-width: 767px) {
+  .u039-tab {
+    height: 40px;
+  }
+}
+
+/* ==================== #047 Period segmented control (AI export range) ==================== */
+/* Lucian UX/UI Prompt #047 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#047 */
+.u047-seg {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--ux-page);
+  box-shadow: inset 0 0 0 1px var(--ux-line);
+}
+
+.u047-knob {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: var(--l, 4px);
+  right: var(--r, 4px);
+  border-radius: 9px;
+  background: var(--ux-surface);
+  box-shadow: 0 4px 12px -6px var(--ux-shadow-strong), 0 0 0 1px var(--ux-line);
+  pointer-events: none;
+}
+
+.u047-seg.go-r .u047-knob {
+  transition: right 0.3s var(--ux-ease), left 0.5s var(--ux-spring) 0.07s;
+}
+
+.u047-seg.go-l .u047-knob {
+  transition: left 0.3s var(--ux-ease), right 0.5s var(--ux-spring) 0.07s;
+}
+
+.u047-opt {
+  position: relative;
+  z-index: 1;
+  height: 34px;
+  border: 0;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: none;
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--ux-ink-3);
+  white-space: nowrap;
+  transition: color 0.3s, transform 0.3s var(--ux-spring);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .u047-opt:hover {
+    color: var(--ux-ink-2);
+  }
+}
+
+.u047-opt:active {
+  transform: scale(0.94);
+}
+
+.u047-opt[aria-checked='true'] {
+  color: var(--ux-ink);
+  font-weight: 650;
+}
+
+.u047-opt:focus-visible {
+  outline: 2px solid var(--ux-accent);
+  outline-offset: 1px;
+  box-shadow: none;
+}
+
+.u047-preview {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 2px 0;
+  font-size: 12.5px;
+  color: var(--ux-ink-2);
+}
+
+.u047-preview-total {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ux-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.u047-preview-meta {
+  font-size: 12px;
+  color: var(--ux-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==================== #008 Copy button that turns into a check ==================== */
+/* Lucian UX/UI Prompt #008 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#008 */
+.u008-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.u008-action {
+  position: relative;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--ux-line-2);
+  background: var(--ux-surface);
+  color: var(--ux-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(28, 27, 24, 0.04);
+  transition: background-color 0.35s var(--ux-ease),
+    color 0.35s var(--ux-ease),
+    border-color 0.35s var(--ux-ease),
+    box-shadow 0.45s var(--ux-ease),
+    transform 0.45s var(--ux-spring);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .u008-action:not(:disabled):not(.is-copied):hover {
+    background: var(--ux-surface-3);
+  }
+}
+
+.u008-action:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.u008-action:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.u008-action::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    transparent 20%,
+    color-mix(in srgb, var(--ux-mint) 26%, transparent) 50%,
+    transparent 80%
+  );
+  transform: translateX(-110%);
+  pointer-events: none;
+}
+
+.u008-wrap.is-copied .u008-action::after {
+  animation: u008-sweep 0.7s var(--ux-ease);
+}
+
+@keyframes u008-sweep {
+  to {
+    transform: translateX(110%);
+  }
+}
+
+.u008-wrap.is-copied .u008-action {
+  background: var(--ux-accent);
+  border-color: var(--ux-accent);
+  color: var(--ux-accent-ink);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ux-mint) 18%, transparent);
+}
+
+.u008-icon {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.u008-icon svg {
+  position: absolute;
+  inset: 0;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: opacity 0.25s var(--ux-ease), transform 0.5s var(--ux-spring);
+}
+
+.u008-ok {
+  opacity: 0;
+  transform: scale(0.4) rotate(-30deg);
+}
+
+.u008-ok path {
+  stroke-width: 2.5;
+  stroke-dasharray: 22;
+  stroke-dashoffset: 22;
+  transition: stroke-dashoffset 0.4s var(--ux-ease) 0.1s;
+}
+
+.u008-wrap.is-copied .u008-cp {
+  opacity: 0;
+  transform: scale(0.4) rotate(30deg);
+}
+
+.u008-wrap.is-copied .u008-ok {
+  opacity: 1;
+  transform: none;
+}
+
+.u008-wrap.is-copied .u008-ok path {
+  stroke-dashoffset: 0;
+}
+
+.u008-tip {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ==================== #035 Money transfer amount (digit pop + shake) ==================== */
+/* Lucian UX/UI Prompt #035 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#035 */
+.u035-num {
+  display: inline-flex;
+  align-items: baseline;
+  overflow: hidden;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.u035-num span {
+  display: inline-block;
+}
+
+.u035-num span.new {
+  animation: u035-up 0.4s var(--ux-spring);
+}
+
+.u035-num span.c {
+  color: var(--ux-ink-3);
+  font-weight: 600;
+}
+
+@keyframes u035-up {
+  from {
+    transform: translateY(60%);
+    opacity: 0;
+  }
+}
+
+.is-shake {
+  animation: u035-shake 0.42s var(--ux-ease);
+}
+
+@keyframes u035-shake {
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(7px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(2px); }
+}
+
+/* ==================== #440 First-run empty state ==================== */
+/* Lucian UX/UI Prompt #440 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#440 */
+.u440 {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 40px 20px 36px;
+}
+
+.u440-il {
+  width: 152px;
+  height: 112px;
+  overflow: visible;
+  animation: u440-float 3.2s ease-in-out infinite;
+}
+
+@keyframes u440-float {
+  50% { transform: translateY(-6px); }
+}
+
+.u440-il .sh {
+  fill: var(--ux-ink);
+  opacity: 0.08;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: u440-sh 3.2s ease-in-out infinite;
+}
+
+@keyframes u440-sh {
+  50% { transform: scaleX(0.86); opacity: 0.05; }
+}
+
+.u440-il .bk {
+  fill: color-mix(in srgb, var(--ux-accent) 32%, var(--ux-surface));
+}
+
+.u440-il .fr {
+  fill: var(--ux-accent);
+}
+
+.u440-il .fh {
+  fill: #fff;
+  opacity: 0.16;
+}
+
+.u440-il .doc rect.p {
+  fill: var(--ux-surface);
+  stroke: var(--ux-line-2);
+  stroke-width: 1.2;
+}
+
+.u440-il .doc .ln {
+  fill: var(--ux-line-2);
+}
+
+.u440-il .doc .hd {
+  fill: var(--ux-mint);
+}
+
+.u440-il .sp {
+  fill: var(--ux-warn);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: u440-tw 2.4s ease-in-out infinite;
+}
+
+.u440-il .sp:nth-of-type(2) {
+  animation-delay: -0.8s;
+  fill: var(--ux-mint);
+}
+
+.u440-il .sp:nth-of-type(3) {
+  animation-delay: -1.6s;
+  fill: var(--ux-accent-2);
+}
+
+@keyframes u440-tw {
+  0%, 100% { transform: scale(0.6); opacity: 0.35; }
+  50% { transform: scale(1); opacity: 1; }
+}
+
+.u440-title {
+  margin: 12px 0 16px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--ux-ink-2);
+}
+
+.u440-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ux-accent);
+  color: var(--ux-accent-ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 10px 22px -12px var(--ux-accent);
+  transition: transform 0.45s cubic-bezier(0.34, 1.7, 0.5, 1), background-color 0.2s;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .u440-go:hover:not(:disabled) {
+    transform: scale(1.03);
+    background: var(--accent-bg-hover);
+  }
+}
+
+.u440-go:active:not(:disabled) {
+  transform: scale(0.94);
+  transition-duration: 0.1s;
+}
+
+.u440-go:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.u440-go-secondary {
+  background: var(--ux-surface-2);
+  color: var(--ux-ink);
+  border: 1px solid var(--ux-line-2);
+  box-shadow: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .u440-go-secondary:hover:not(:disabled) {
+    background: var(--ux-surface-3);
+  }
+}
+
+/* ==================== #470 Undo button (row collapse + countdown ring pill) ==================== */
+/* Lucian UX/UI Prompt #470 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#470 */
+.u470-row {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 0.42s cubic-bezier(0.65, 0, 0.35, 1) 0.12s;
+}
+
+.u470-row > div {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.u470-row.is-gone {
+  grid-template-rows: 0fr;
+  pointer-events: none;
+}
+
+.u470-row.is-gone .ledger-row {
+  transform: translateX(-46px) scale(0.96);
+  opacity: 0;
+  transition: transform 0.32s var(--ux-ease), opacity 0.22s var(--ux-ease);
+}
+
+.u470-row.is-back {
+  transition: grid-template-rows 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.u470-row.is-back .ledger-row {
+  animation: u470-bounce-in 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+}
+
+@keyframes u470-bounce-in {
+  from {
+    transform: translateX(-28px) scale(0.96);
+    opacity: 0;
+  }
+}
+
+.u470-pill-toast {
+  padding: 6px 10px 6px 10px;
+  gap: 10px;
+  border-radius: 999px;
+  color: #faf9f6;
+}
+
+[data-theme='dark'] .u470-pill-toast {
+  color: #f2f0ea;
+}
+
+.u470-rg {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+
+.u470-rg svg {
+  position: absolute;
+  inset: 0;
+  width: 24px;
+  height: 24px;
+  transform: rotate(-90deg);
+}
+
+.u470-rg circle {
+  fill: none;
+  stroke-width: 2.4;
+}
+
+.u470-rg .bg {
+  stroke: currentColor;
+  opacity: 0.22;
+}
+
+.u470-rg .fg {
+  stroke: currentColor;
+  stroke-linecap: round;
+}
+
+.u470-rg b {
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.u470-undo-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.u470-ar {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.5s var(--ux-spring);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .u470-undo-btn:hover .u470-ar {
+    transform: rotate(-40deg);
+  }
+}
+
+.u470-del-icon svg {
+  overflow: visible;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .u470-del-icon:hover:enabled svg {
+    transform: rotate(9deg);
+  }
+}

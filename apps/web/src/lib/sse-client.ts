@@ -71,6 +71,7 @@ export class SseClient {
 
       source.addEventListener('memos:changed', handleDataEvent);
       source.addEventListener('checklists:changed', handleDataEvent);
+      source.addEventListener('expenses:changed', handleDataEvent);
 
       source.onerror = () => {
         source.close();

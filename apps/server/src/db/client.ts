@@ -73,6 +73,20 @@ CREATE TABLE IF NOT EXISTS app_stats (
   checklist_items_checked INTEGER NOT NULL DEFAULT 0,
   checklists_completed INTEGER NOT NULL DEFAULT 0
 );
+
+CREATE TABLE IF NOT EXISTS expenses (
+  id TEXT PRIMARY KEY,
+  amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+  category TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  spent_date TEXT NOT NULL,
+  deleted_at INTEGER,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_expenses_active_date
+  ON expenses(deleted_at, spent_date DESC, created_at DESC);
 `;
 
 function hasColumn(db: DatabaseSync, table: string, column: string): boolean {

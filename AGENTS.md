@@ -1,8 +1,18 @@
 # 拾笺项目约定
 
+## 跨会话接手
+
+继续项目时先读 [交接页](docs/HANDOFF.md)，结合用户本次要求、最近的修改记录和实际 Git 状态核实进度。按需查看 [路线图](docs/ROADMAP.md)、[历史决策](docs/DECISIONS.md)、[产品设计](docs/design/DESIGN.md) 和 [动效规范](docs/design/MOTION.md)。计划中的任务不代表已授权执行或发布。
+
+阶段交接时更新交接页的当前状态和下一步，覆盖过期摘要。范围、决策或设计基线变化时同步对应文档。历史验证与发布证据保留在修改记录中。
+
 ## 修改记录
 
 每次修改前先读 `CHANGELOG.md` 最近的记录。每次修改功能、修复问题或调整部署后，在文件顶部按日期补充改动、验证结果和未完成事项，与相关修改一起提交。只记录已确认的结果，保留历史条目。
+
+## 「歇一会」回归
+
+只在 `apps/web/` 修改生产代码，不动 `apps/web-next/` 草稿。改游戏时运行 `rtk node --test apps/web/tests/break-games.test.mjs`，核对桌面侧栏、手机三档分页、游戏内手势、减少动态效果和本机进度恢复。
 
 ## 连接服务器
 
@@ -17,6 +27,6 @@ rtk ssh -p <端口> -i '<私钥路径>' -o IdentitiesOnly=yes -o BatchMode=yes -
 
 ## 线上拾笺
 
-先在 `/opt/pocket-note` 执行 `docker compose ps pocket-note`，再用 `curl -fsS http://127.0.0.1:3080/api/health` 核验。修改配置、重启或删除数据须获得当次明确授权。
+先在 `/opt/pocket-note` 执行 `docker compose ps pocket-note`，再核对拾笺容器自身的 `/api/health` 和公网 HTTPS 3080。HTTP 301 只表示重定向，不能用于判定服务健康。修改配置、重启或删除数据须获得当次明确授权。
 
-线上使用预构建产物。前端发布前核对服务器 Dockerfile，备份旧镜像和 `public`，用 `apps/web/dist` 的内容（含 `ota`）更新 `public`，仅重建 `pocket-note`。保留线上配置和 `data`，发布后核对容器健康状态及线上资源版本。
+线上使用预构建产物。前端发布前核对服务器 Dockerfile，备份旧镜像和 `public`，用 `apps/web/dist` 的内容（含 `ota`）更新 `public`，仅重建 `pocket-note`。保留线上配置和 `data`，发布后核对容器健康、HTTPS 200、线上静态资源与 OTA 校验值，不把真机未验收写成已通过。上线与合并分别确认；合并文档不触发服务器重建。

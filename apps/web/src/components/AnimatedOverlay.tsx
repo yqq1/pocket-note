@@ -145,19 +145,23 @@ export function AnimatedOverlay({
     };
   }, [rendered, open, variant, overlayId]);
 
-  // Move focus into top-most open overlay once open
+  // Move focus into top-most open overlay once open (focus dialog container so
+  // pointer-opened modals don't flash a loud ring on the close button; Tab moves right in).
   useEffect(() => {
     if (state !== 'open' || !open || !backdropRef.current) return;
     if (getTopOpenOverlayId() !== overlayId) return;
     const root = backdropRef.current;
     if (root.contains(document.activeElement)) return;
-    const firstFocusable = root.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
-    if (firstFocusable) {
-      firstFocusable.focus({ preventScroll: true });
-    } else {
-      root.focus({ preventScroll: true });
+    if (variant === 'modal' && !fabSheet) {
+      const panel = root.querySelector<HTMLElement>('.modal-panel');
+      if (panel) {
+        if (!panel.hasAttribute('tabindex')) panel.setAttribute('tabindex', '-1');
+        panel.focus({ preventScroll: true });
+        return;
+      }
     }
-  }, [state, open, overlayId]);
+    root.focus({ preventScroll: true });
+  }, [state, open, overlayId, variant, fabSheet]);
 
   // Keyboard (Escape + Tab trap) & background scroll lock scoped to top-most overlay
   useEffect(() => {

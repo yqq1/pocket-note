@@ -13,7 +13,7 @@ export function createPagerMotion(track: HTMLElement, dots: HTMLElement, index: 
     const bounded = Math.min(pageCount - 1, Math.max(0, next));
     if (dragging && bar) {
       bar.dataset.dragging = 'true';
-      bar.style.setProperty('--fab-progress', String(Math.max(0, bounded - 1)));
+      bar.style.setProperty('--fab-progress', String(Math.max(0, bounded - (pageCount - 2))));
     }
     const start = Math.min(pageCount - 2, Math.floor(bounded));
     const phase = bounded - start;

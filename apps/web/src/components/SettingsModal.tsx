@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useState } from 'react';
 import {
   Download,
   Loader2,
@@ -7,12 +8,33 @@ import {
   Server,
   X,
 } from 'lucide-react';
-import type { AppStats } from '@pocket-note/shared';
+import {
+  buildExpenseExportPayload,
+  formatCentsDisplay,
+  formatLocalDate,
+  type AppStats,
+  type Expense,
+  type ExpenseExportRange,
+} from '@pocket-note/shared';
 import type { AppUpdateState } from '../hooks/useAppUpdate';
+import type { ApiClient } from '../lib/api-client';
+import { writeClipboardText } from '../lib/clipboard';
 import type { ThemeMode } from '../lib/storage';
 import { formatRelativeTime } from '../lib/format';
+import { CopyAiButton } from './lucian/CopyAiButton';
+import { PeriodRangeControl, type PeriodOption } from './lucian/PeriodRangeControl';
 import { StatNumber } from './StatNumber';
 import { AnimatedOverlay } from './AnimatedOverlay';
+
+const EXPORT_RANGE_OPTIONS: ReadonlyArray<{
+  value: ExpenseExportRange;
+  label: string;
+}> = [
+  { value: 'this_month', label: '本月' },
+  { value: 'last_month', label: '上月' },
+  { value: 'last_3_months', label: '近 3 月' },
+  { value: 'all', label: '全部' },
+];
 
 interface SettingsModalProps {
   open: boolean;
@@ -23,6 +45,8 @@ interface SettingsModalProps {
   cacheUpdatedAt: number | null;
   stats: AppStats | null;
   statsLoading: boolean;
+  api: ApiClient;
+  cachedExpenses: Expense[];
   appUpdate?: AppUpdateState;
   onChangeTheme: (mode: ThemeMode, event: React.MouseEvent<HTMLButtonElement>) => void;
   onChangeServer: () => void;
@@ -71,12 +95,100 @@ export function SettingsModal({
   cacheUpdatedAt,
   stats,
   statsLoading,
+  api,
+  cachedExpenses,
   appUpdate,
   onChangeTheme,
   onChangeServer,
   onLogout,
   onClose,
 }: SettingsModalProps) {
+  const [exportRange, setExportRange] = useState<ExpenseExportRange>('this_month');
+  const [exportBusy, setExportBusy] = useState(false);
+  const [copiedSignal, setCopiedSignal] = useState(0);
+  const [exportStatus, setExportStatus] = useState<{
+    tone: 'neutral' | 'accent' | 'error';
+    message: string;
+  } | null>(null);
+  const [exportFallbackText, setExportFallbackText] = useState<string | null>(null);
+
+  const periodOptions = useMemo<PeriodOption[]>(() => {
+    const today = formatLocalDate();
+    return EXPORT_RANGE_OPTIONS.map((opt) => {
+      const summary = buildExpenseExportPayload(cachedExpenses, opt.value, today);
+      return {
+        value: opt.value,
+        label: opt.label,
+        count: summary.count,
+        totalCents: summary.totalCents,
+      };
+    });
+  }, [cachedExpenses, open]);
+
+  useEffect(() => {
+    if (!open) {
+      setExportStatus(null);
+      setExportFallbackText(null);
+    }
+  }, [open]);
+
+  const handleCopyForAi = async () => {
+    if (exportBusy) return;
+    setExportBusy(true);
+    setExportStatus(null);
+    setExportFallbackText(null);
+    const today = formatLocalDate();
+
+    try {
+      let payload;
+      let usedOfflineFallback = false;
+      if (isOffline) {
+        payload = buildExpenseExportPayload(cachedExpenses, exportRange, today);
+        usedOfflineFallback = true;
+      } else {
+        try {
+          payload = await api.exportExpenses(exportRange, today);
+        } catch {
+          payload = buildExpenseExportPayload(cachedExpenses, exportRange, today);
+          usedOfflineFallback = true;
+        }
+      }
+
+      if (payload.count === 0) {
+        setExportStatus({
+          tone: 'neutral',
+          message: usedOfflineFallback
+            ? '离线缓存中该范围暂无支出记录'
+            : '当前范围暂无支出记录',
+        });
+        return;
+      }
+
+      const copied = await writeClipboardText(payload.promptText);
+      const sourceNote = usedOfflineFallback ? '（基于本地缓存）' : '';
+      if (copied) {
+        setCopiedSignal((n) => n + 1);
+        setExportStatus({
+          tone: 'accent',
+          message: `已复制 ${payload.count} 笔支出（共 ¥${formatCentsDisplay(payload.totalCents)}）${sourceNote}，可直接粘贴给 AI 分析`,
+        });
+      } else {
+        setExportFallbackText(payload.promptText);
+        setExportStatus({
+          tone: 'neutral',
+          message: `浏览器限制自动复制${sourceNote}，请长按或全选下方文本手动复制`,
+        });
+      }
+    } catch (err) {
+      setExportStatus({
+        tone: 'error',
+        message: err instanceof Error ? err.message : '导出账单失败',
+      });
+    } finally {
+      setExportBusy(false);
+    }
+  };
+
   const isUpdateBusy =
     appUpdate?.status === 'checking' ||
     appUpdate?.status === 'downloading' ||
@@ -160,6 +272,46 @@ export function SettingsModal({
                 {label}
               </button>
             ))}
+          </div>
+        </div>
+
+        <div className="settings-group">
+          <span className="field-label">账单导出（给 AI 分析）</span>
+          <div className="settings-export-card">
+            <PeriodRangeControl
+              options={periodOptions}
+              value={exportRange}
+              onChange={(next) => {
+                setExportRange(next);
+                setExportStatus(null);
+                setExportFallbackText(null);
+              }}
+            />
+
+            <CopyAiButton
+              busy={exportBusy}
+              copiedSignal={copiedSignal}
+              onClick={() => void handleCopyForAi()}
+            />
+
+            {exportStatus && (
+              <div
+                className={`settings-export-status tabular ${exportStatus.tone === 'accent' ? 'accent' : exportStatus.tone === 'error' ? 'error' : ''}`}
+                role="status"
+              >
+                {exportStatus.message}
+              </div>
+            )}
+
+            {exportFallbackText && (
+              <textarea
+                readOnly
+                className="settings-export-fallback"
+                aria-label="导出的 AI 账单文本"
+                value={exportFallbackText}
+                onFocus={(e) => e.currentTarget.select()}
+              />
+            )}
           </div>
         </div>
 

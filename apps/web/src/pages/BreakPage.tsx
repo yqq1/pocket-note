@@ -34,8 +34,8 @@ function loadSaves(): Saves {
 
 const gridStyle = (size: number) => ({ '--break-cols': size }) as CSSProperties;
 
-export function BreakPage({ active, game: requested, onGameChange, onSettings }: {
-  active: boolean; game: GameId | null; onGameChange: (game: GameId | null) => void; onSettings: () => void;
+export function BreakPage({ active, game: requested, hasAppUpdate = false, onGameChange, onSettings }: {
+  active: boolean; game: GameId | null; hasAppUpdate?: boolean; onGameChange: (game: GameId | null) => void; onSettings: () => void;
 }) {
   const [saves, setSaves] = useState(loadSaves);
   const surface = useRef<HTMLDivElement>(null);
@@ -96,8 +96,14 @@ export function BreakPage({ active, game: requested, onGameChange, onSettings }:
       <div ref={lobby} className="break-page break-lobby" inert={!!game}>
         <div className="page-topbar break-topbar">
           <h1 className="page-heading">歇一会</h1>
-          <button type="button" className="icon-btn break-settings" aria-label="设置" onClick={onSettings}>
+          <button
+            type="button"
+            className="icon-btn break-settings"
+            aria-label={hasAppUpdate ? '设置（有可用界面更新）' : '设置'}
+            onClick={onSettings}
+          >
             <Settings size={19} aria-hidden="true" />
+            {hasAppUpdate && <span className="icon-btn-dot" aria-hidden="true" />}
           </button>
         </div>
         <p className="break-intro">挑一个小游戏，按自己的节奏来。</p>

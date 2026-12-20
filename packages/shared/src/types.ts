@@ -1,4 +1,9 @@
-import type { MemoStatus, SyncEventType } from './constants.js';
+import type {
+  ExpenseCategory,
+  ExpenseExportRange,
+  MemoStatus,
+  SyncEventType,
+} from './constants.js';
 
 export interface MemoImage {
   id: string;
@@ -99,4 +104,43 @@ export interface AppStats {
   memosCompleted: number;
   checklistItemsChecked: number;
   checklistsCompleted: number;
+}
+
+export interface Expense {
+  id: string;
+  amountCents: number;
+  category: ExpenseCategory;
+  note: string;
+  spentDate: string; // YYYY-MM-DD (local date)
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface ExpenseExportCategorySummary {
+  category: string;
+  label: string;
+  totalCents: number;
+  count: number;
+  ratio: number;
+}
+
+export interface ExpenseExportMonthSummary {
+  month: string; // YYYY-MM
+  totalCents: number;
+  count: number;
+}
+
+export interface ExpenseExportPayload {
+  version: 1;
+  generatedAt: number;
+  currency: 'CNY';
+  range: ExpenseExportRange;
+  dateFrom: string | null;
+  dateTo: string | null;
+  totalCents: number;
+  count: number;
+  byCategory: ExpenseExportCategorySummary[];
+  byMonth: ExpenseExportMonthSummary[];
+  items: Expense[];
+  promptText: string;
 }

@@ -7,6 +7,7 @@ const ORPHAN_UPLOAD_GRACE_MS = 30 * 60 * 1000; // 30 minutes
 export interface CleanupSummary {
   expiredSessions: number;
   purgedMemos: number;
+  purgedExpenses: number;
   purgedOrphanImages: number;
 }
 
@@ -45,7 +46,12 @@ export async function runCleanup(
     }
   }
 
-  // 3. Unattached orphan uploads older than 30 minutes
+  // 3. Soft-deleted expenses past grace window
+  const expenseRes = db
+    .prepare('DELETE FROM expenses WHERE deleted_at IS NOT NULL AND deleted_at < ?')
+    .run(memoCutoff);
+
+  // 4. Unattached orphan uploads older than 30 minutes
   const orphanCutoff = now - ORPHAN_UPLOAD_GRACE_MS;
   const orphanRows = db
     .prepare(
@@ -68,6 +74,7 @@ export async function runCleanup(
   return {
     expiredSessions: Number(sessionRes.changes),
     purgedMemos: expiredMemoRows.length,
+    purgedExpenses: Number(expenseRes.changes),
     purgedOrphanImages: orphanRows.length,
   };
 }

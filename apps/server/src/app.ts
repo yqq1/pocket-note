@@ -10,6 +10,7 @@ import { LoginRateLimiter } from './middleware/rate-limit.js';
 import { createAppUpdateRoutes } from './routes/app-update.js';
 import { createAuthRoutes } from './routes/auth.js';
 import { createChecklistRoutes } from './routes/checklists.js';
+import { createExpenseRoutes } from './routes/expenses.js';
 import { createMemoRoutes } from './routes/memos.js';
 import { createStatsRoutes } from './routes/stats.js';
 import { createSyncRoutes } from './routes/sync.js';
@@ -114,6 +115,15 @@ export function createApp(options: CreateAppOptions) {
   app.route(
     '/api/checklists',
     createChecklistRoutes({
+      db: options.db,
+      sse,
+      authMiddleware,
+    }),
+  );
+
+  app.route(
+    '/api/expenses',
+    createExpenseRoutes({
       db: options.db,
       sse,
       authMiddleware,

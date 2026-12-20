@@ -4,6 +4,7 @@ import { CapacitorUpdater } from '@capgo/capacitor-updater';
 import './styles/tokens.css';
 import './styles/app.css';
 import './styles/motion.css';
+import './styles/lucian.css';
 import { App } from './App';
 import { isNativeApp } from './lib/platform';
 

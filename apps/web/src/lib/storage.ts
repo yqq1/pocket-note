@@ -1,5 +1,12 @@
 import { Preferences } from '@capacitor/preferences';
-import type { AppStats, Checklist, Memo } from '@pocket-note/shared';
+import {
+  EXPENSE_CATEGORY_IDS,
+  type AppStats,
+  type Checklist,
+  type Expense,
+  type ExpenseCategory,
+  type Memo,
+} from '@pocket-note/shared';
 import { isNativeApp } from './platform';
 
 const KEYS = {
@@ -7,8 +14,10 @@ const KEYS = {
   TOKEN: 'pn_auth_token',
   DEVICE_ID: 'pn_device_id',
   THEME: 'pn_theme',
+  LAST_EXPENSE_CATEGORY: 'pn_last_expense_category',
   CACHE_MEMOS: 'pn_cache_memos',
   CACHE_CHECKLISTS: 'pn_cache_checklists',
+  CACHE_EXPENSES: 'pn_cache_expenses',
   CACHE_STATS: 'pn_cache_stats',
   CACHE_UPDATED_AT: 'pn_cache_updated_at',
 } as const;
@@ -92,6 +101,26 @@ export async function setStoredTheme(mode: ThemeMode): Promise<void> {
   await writeItem(KEYS.THEME, mode);
 }
 
+export function readLastExpenseCategorySync(): ExpenseCategory {
+  try {
+    const val = window.localStorage.getItem(KEYS.LAST_EXPENSE_CATEGORY);
+    if (val && (EXPENSE_CATEGORY_IDS as readonly string[]).includes(val)) {
+      return val as ExpenseCategory;
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return 'food';
+}
+
+export function writeLastExpenseCategorySync(category: ExpenseCategory): void {
+  try {
+    window.localStorage.setItem(KEYS.LAST_EXPENSE_CATEGORY, category);
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 export async function readCachedMemos(): Promise<Memo[]> {
   const raw = await readItem(KEYS.CACHE_MEMOS);
   if (!raw) return [];
@@ -121,6 +150,22 @@ export async function readCachedChecklists(): Promise<Checklist[]> {
 
 export async function writeCachedChecklists(items: Checklist[]): Promise<void> {
   await writeItem(KEYS.CACHE_CHECKLISTS, JSON.stringify(items));
+  await writeItem(KEYS.CACHE_UPDATED_AT, String(Date.now()));
+}
+
+export async function readCachedExpenses(): Promise<Expense[]> {
+  const raw = await readItem(KEYS.CACHE_EXPENSES);
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as Expense[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function writeCachedExpenses(items: Expense[]): Promise<void> {
+  await writeItem(KEYS.CACHE_EXPENSES, JSON.stringify(items));
   await writeItem(KEYS.CACHE_UPDATED_AT, String(Date.now()));
 }
 
@@ -158,6 +203,7 @@ export async function readCacheUpdatedAt(): Promise<number | null> {
 export async function clearOfflineCache(): Promise<void> {
   await writeItem(KEYS.CACHE_MEMOS, null);
   await writeItem(KEYS.CACHE_CHECKLISTS, null);
+  await writeItem(KEYS.CACHE_EXPENSES, null);
   await writeItem(KEYS.CACHE_STATS, null);
   await writeItem(KEYS.CACHE_UPDATED_AT, null);
 }

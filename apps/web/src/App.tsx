@@ -10,9 +10,12 @@ import {
   Settings,
   Sun,
   SunMoon,
+  Wallet,
   WifiOff,
   X,
 } from 'lucide-react';
+import type { CreateExpenseInput, Expense } from '@pocket-note/shared';
+import { ExpenseFormModal } from './components/ExpenseFormModal';
 import { ImageLightbox, type ImagePreview } from './components/ImageLightbox';
 import { ServerSetupModal } from './components/ServerSetupModal';
 import { SettingsModal } from './components/SettingsModal';
@@ -21,6 +24,7 @@ import { useAppStats } from './hooks/useAppStats';
 import { useAppUpdate } from './hooks/useAppUpdate';
 import { useAuthSession } from './hooks/useAuthSession';
 import { useChecklists } from './hooks/useChecklists';
+import { useExpenses } from './hooks/useExpenses';
 import { useMemos } from './hooks/useMemos';
 import { useIsMobile, useMobilePager } from './hooks/useMobilePager';
 import { useTheme } from './hooks/useTheme';
@@ -29,12 +33,14 @@ import { isNativeApp } from './lib/platform';
 import { SseClient } from './lib/sse-client';
 import { BreakPage } from './pages/BreakPage';
 import { ChecklistsPage } from './pages/ChecklistsPage';
+import { LedgerPage } from './pages/LedgerPage';
 import { LockScreenPage } from './pages/LockScreenPage';
 import { MemosPage } from './pages/MemosPage';
 import { ServerSetupPage } from './pages/ServerSetupPage';
 
-const TABS = ['memos', 'checklists', 'break'] as const;
-const TAB_LABELS = ['随手记', '清单', '歇一会'] as const;
+const TABS = ['memos', 'checklists', 'ledger', 'break'] as const;
+const TAB_LABELS = ['随手记', '清单', '记账', '歇一会'] as const;
+const TAB_ICONS = [PenLine, ListChecks, Wallet, Coffee] as const;
 type ActiveTab = typeof TABS[number];
 
 export function App() {
@@ -50,6 +56,9 @@ export function App() {
   const [mobileComposerOpen, setMobileComposerOpen] = useState(false);
   const [mobileCreateListOpen, setMobileCreateListOpen] = useState(false);
   const [mobileAddItemOpen, setMobileAddItemOpen] = useState(false);
+  const [expenseModalOpen, setExpenseModalOpen] = useState(false);
+  const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
+  const [lastUndoSource, setLastUndoSource] = useState<'memo' | 'expense' | null>(null);
   const [previewImage, setPreviewImage] = useState<ImagePreview | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [serverModalOpen, setServerModalOpen] = useState(false);
@@ -66,6 +75,7 @@ export function App() {
     mobileComposerOpen ||
     mobileCreateListOpen ||
     mobileAddItemOpen ||
+    expenseModalOpen ||
     settingsOpen ||
     serverModalOpen ||
     Boolean(previewImage);
@@ -107,6 +117,25 @@ export function App() {
     onOffline: auth.markOffline,
   });
 
+  const expensesState = useExpenses({
+    api: auth.api,
+    enabled: isReady,
+    onOnline: auth.markOnline,
+    onOffline: auth.markOffline,
+  });
+
+  useEffect(() => {
+    if (memosState.pendingUndo) {
+      setLastUndoSource('memo');
+    }
+  }, [memosState.pendingUndo?.memo.id, memosState.pendingUndo?.expiresAt]);
+
+  useEffect(() => {
+    if (expensesState.pendingUndo) {
+      setLastUndoSource('expense');
+    }
+  }, [expensesState.pendingUndo?.expense.id, expensesState.pendingUndo?.expiresAt]);
+
   // SSE live sync + visibilitychange / online auto-refresh
   useEffect(() => {
     if (!isReady || !auth.token) return;
@@ -120,6 +149,8 @@ export function App() {
           void memosState.refresh();
         } else if (event.type === 'checklists:changed') {
           void checklistsState.refresh();
+        } else if (event.type === 'expenses:changed') {
+          void expensesState.refresh();
         }
       },
     });
@@ -129,11 +160,13 @@ export function App() {
       if (document.visibilityState === 'visible') {
         void memosState.refresh();
         void checklistsState.refresh();
+        void expensesState.refresh();
       }
     };
     const onOnline = () => {
       void memosState.refresh();
       void checklistsState.refresh();
+      void expensesState.refresh();
     };
 
     document.addEventListener('visibilitychange', refreshAll);
@@ -151,6 +184,7 @@ export function App() {
     auth.deviceId,
     memosState.refresh,
     checklistsState.refresh,
+    expensesState.refresh,
   ]);
 
   // Android hardware back button handling
@@ -166,6 +200,8 @@ export function App() {
         setServerModalOpen(false);
       } else if (settingsOpen) {
         setSettingsOpen(false);
+      } else if (expenseModalOpen) {
+        setExpenseModalOpen(false);
       } else if (mobileComposerOpen) {
         setMobileComposerOpen(false);
       } else if (mobileAddItemOpen) {
@@ -177,6 +213,8 @@ export function App() {
       } else if (inBreakGame) {
         setBreakGame(null);
       } else if (activeTab === 'break') {
+        setActiveTab('ledger');
+      } else if (activeTab === 'ledger') {
         setActiveTab('checklists');
       } else if (activeTab === 'checklists') {
         setActiveTab('memos');
@@ -196,6 +234,7 @@ export function App() {
     previewImage,
     serverModalOpen,
     settingsOpen,
+    expenseModalOpen,
     mobileComposerOpen,
     mobileAddItemOpen,
     mobileCreateListOpen,
@@ -234,7 +273,31 @@ export function App() {
     );
   }
 
-  const activeError = memosState.error || checklistsState.error;
+  const activeError =
+    memosState.error || checklistsState.error || expensesState.error;
+  const activeUndoSource: 'memo' | 'expense' | null =
+    lastUndoSource === 'expense'
+      ? expensesState.pendingUndo
+        ? 'expense'
+        : memosState.pendingUndo
+          ? 'memo'
+          : null
+      : memosState.pendingUndo
+        ? 'memo'
+        : expensesState.pendingUndo
+          ? 'expense'
+          : null;
+
+  const handleSaveExpense = async (
+    input: CreateExpenseInput,
+    editingId: string | null,
+  ) => {
+    if (editingId) {
+      await expensesState.updateExpense(editingId, input);
+    } else {
+      await expensesState.createExpense(input);
+    }
+  };
   const ThemeIcon =
     theme === 'light' ? Sun : theme === 'dark' ? Moon : SunMoon;
   const themeLabel =
@@ -273,6 +336,20 @@ export function App() {
               {checklistsState.checklists.length}
             </span>
           </button>
+
+          <button
+            type="button"
+            className={`nav-item ${activeTab === 'ledger' ? 'active' : ''}`}
+            aria-current={activeTab === 'ledger' ? 'page' : undefined}
+            onClick={() => setActiveTab('ledger')}
+          >
+            <Wallet size={17} />
+            <span>记账</span>
+            <span className="nav-count tabular">
+              {expensesState.currentMonthCount}
+            </span>
+          </button>
+
           <button
             type="button"
             className={`nav-item ${activeTab === 'break' ? 'active' : ''}`}
@@ -346,6 +423,7 @@ export function App() {
               onClick={() => {
                 memosState.clearError();
                 checklistsState.clearError();
+                expensesState.clearError();
               }}
             >
               <X size={15} />
@@ -429,12 +507,38 @@ export function App() {
 
             <div
               className={isMobile ? 'mobile-pager-page' : 'desktop-page'}
+              aria-hidden={activeTab !== 'ledger'}
+              inert={activeTab !== 'ledger'}
+            >
+              <LedgerPage
+                mobile={isMobile}
+                expenses={expensesState.expenses}
+                loading={expensesState.loading}
+                isOffline={auth.isOffline}
+                hasAppUpdate={appUpdate.hasUpdate}
+                onOpenSettings={() => setSettingsOpen(true)}
+                onOpenMobileCreate={() => {
+                  setEditingExpense(null);
+                  setExpenseModalOpen(true);
+                }}
+                onCreateExpense={expensesState.createExpense}
+                onEditExpense={(expense) => {
+                  setEditingExpense(expense);
+                  setExpenseModalOpen(true);
+                }}
+                onDeleteExpense={expensesState.deleteExpense}
+              />
+            </div>
+
+            <div
+              className={isMobile ? 'mobile-pager-page' : 'desktop-page'}
               aria-hidden={activeTab !== 'break'}
               inert={activeTab !== 'break'}
             >
               <BreakPage
                 active={activeTab === 'break'}
                 game={breakGame}
+                hasAppUpdate={appUpdate.hasUpdate}
                 onGameChange={setBreakGame}
                 onSettings={() => setSettingsOpen(true)}
               />
@@ -449,27 +553,31 @@ export function App() {
           <nav
             ref={pager.dotsRef}
             data-tab={activeTab}
-            className={`mobile-pager-dots ${inMobileChecklistDetail || inBreakGame ? 'hidden' : ''}`}
+            className={`mobile-pager-dots mobile-pager-nav ${inMobileChecklistDetail || inBreakGame ? 'hidden' : ''}`}
             aria-label="页面切换"
             aria-hidden={inMobileChecklistDetail || inBreakGame}
           >
-            {TABS.map((tab, i) => (
-              <button
-                key={tab}
-                type="button"
-                className="pager-dot-hit"
-                aria-label={`切换到${TAB_LABELS[i]}`}
-                aria-current={activeTab === tab ? 'page' : undefined}
-                tabIndex={inMobileChecklistDetail || inBreakGame ? -1 : 0}
-                onClick={() => {
-                  setActiveTab(tab);
-                  setMobileDetailOpen(false);
-                }}
-              >
-                <span className="pager-dot" />
-              </button>
-            ))}
-            <span className="pager-ink" aria-hidden="true" />
+            {TABS.map((tab, i) => {
+              const Icon = TAB_ICONS[i]!;
+              const isActive = activeTab === tab;
+              return (
+                <button
+                  key={tab}
+                  type="button"
+                  className={`pager-dot-hit pager-nav-btn ${isActive ? 'active' : ''}`}
+                  aria-label={`切换到${TAB_LABELS[i]}`}
+                  aria-current={isActive ? 'page' : undefined}
+                  tabIndex={inMobileChecklistDetail || inBreakGame ? -1 : 0}
+                  onClick={() => {
+                    setActiveTab(tab);
+                    setMobileDetailOpen(false);
+                  }}
+                >
+                  <Icon size={17} strokeWidth={isActive ? 2.1 : 1.75} aria-hidden="true" />
+                  <span className="pager-nav-label">{TAB_LABELS[i]}</span>
+                </button>
+              );
+            })}
           </nav>
 
           <div className="mobile-fab-motion" inert={activeTab === 'break'}>
@@ -477,18 +585,28 @@ export function App() {
               type="button"
               className="mobile-fab-btn"
               aria-haspopup="dialog"
-              aria-expanded={mobileComposerOpen || mobileCreateListOpen || mobileAddItemOpen}
+              aria-expanded={
+                mobileComposerOpen ||
+                mobileCreateListOpen ||
+                mobileAddItemOpen ||
+                (expenseModalOpen && !editingExpense)
+              }
               disabled={auth.isOffline}
               aria-label={
                 activeTab === 'memos'
                   ? '写一条随手记'
-                  : inMobileChecklistDetail
-                    ? '添加清单条目'
-                    : '新建清单'
+                  : activeTab === 'ledger'
+                    ? '记一笔支出'
+                    : inMobileChecklistDetail
+                      ? '添加清单条目'
+                      : '新建清单'
               }
               onClick={() => {
                 if (activeTab === 'memos') {
                   setMobileComposerOpen(true);
+                } else if (activeTab === 'ledger') {
+                  setEditingExpense(null);
+                  setExpenseModalOpen(true);
                 } else if (inMobileChecklistDetail) {
                   setMobileAddItemOpen(true);
                 } else {
@@ -503,6 +621,16 @@ export function App() {
       )}
 
       {/* Modals & Toasts */}
+      <ExpenseFormModal
+        open={expenseModalOpen}
+        mobile={isMobile}
+        expense={editingExpense}
+        isOffline={auth.isOffline}
+        onSave={handleSaveExpense}
+        onDelete={expensesState.deleteExpense}
+        onClose={() => setExpenseModalOpen(false)}
+      />
+
       <SettingsModal
         open={settingsOpen}
         theme={theme}
@@ -512,6 +640,8 @@ export function App() {
         cacheUpdatedAt={auth.cacheUpdatedAt}
         stats={appStats.stats}
         statsLoading={appStats.loading}
+        api={auth.api}
+        cachedExpenses={expensesState.expenses}
         appUpdate={appUpdate}
         onChangeTheme={setTheme}
         onChangeServer={() => setServerModalOpen(true)}
@@ -532,11 +662,35 @@ export function App() {
       />
 
       <UndoToast
-        toastKey={memosState.pendingUndo?.memo.id ?? null}
-        expiresAt={memosState.pendingUndo?.expiresAt ?? null}
-        message="已删除该条随手记"
-        onUndo={() => void memosState.undoDelete()}
-        onDismiss={memosState.dismissUndo}
+        toastKey={
+          activeUndoSource === 'expense'
+            ? (expensesState.pendingUndo?.expense.id ?? null)
+            : (memosState.pendingUndo?.memo.id ?? null)
+        }
+        expiresAt={
+          activeUndoSource === 'expense'
+            ? (expensesState.pendingUndo?.expiresAt ?? null)
+            : (memosState.pendingUndo?.expiresAt ?? null)
+        }
+        message={
+          activeUndoSource === 'expense'
+            ? '已删除该笔支出'
+            : '已删除该条随手记'
+        }
+        onUndo={() => {
+          if (activeUndoSource === 'expense') {
+            void expensesState.undoDelete();
+          } else {
+            void memosState.undoDelete();
+          }
+        }}
+        onDismiss={() => {
+          if (activeUndoSource === 'expense') {
+            expensesState.dismissUndo();
+          } else {
+            memosState.dismissUndo();
+          }
+        }}
       />
     </div>
   );
